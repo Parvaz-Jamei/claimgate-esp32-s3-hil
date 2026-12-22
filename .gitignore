@@ -1,0 +1,25 @@
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+dist/
+build/
+
+# Keep raw hardware data empty in git until live ESP32-S3 capture is verified
+data/raw/*
+!data/raw/.gitkeep
+
+# Keep synthetic simulation smoke outputs separated and untracked
+data/sim_smoke/*
+!data/sim_smoke/.gitkeep
+
+# Generated hardware run scratch outputs and local figures
+data/hardware/*
+figures/*.png
+figures/*.pdf
+figures/*.svg
+*.lock
+.journal*
