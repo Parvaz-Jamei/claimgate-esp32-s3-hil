@@ -24,6 +24,8 @@ figures/*.pdf
 figures/*.svg
 # Keep manuscript drafts out of the public companion code repository
 manuscript/
-# Note: figures_v3/ is intentionally left unignored pending release/archive decision
+# Local v6 release staging manifests (raw logs remain under gitignored data/raw/)
+release_v6/
+# Note: figures_v3/, figures_v6/ are intentionally left unignored pending release/archive decision
 *.lock
 .journal*
