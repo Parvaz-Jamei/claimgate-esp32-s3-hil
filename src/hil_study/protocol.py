@@ -8,6 +8,10 @@ from pathlib import Path
 from typing import Any
 
 STUDY_ID = "claimgate-esp32-s3-hil-v1"
+SWARM_LIB_VERSION = "0.13.0"
+SWARM_LIB_COMMIT = "b1cd7dd"
+GENESIS_BRANCH = "main"
+GENESIS_HEAD_COMMIT = "db149df0"
 REPO_ROOT = Path(__file__).resolve().parents[2]
 STUDY_PLAN_PATH = REPO_ROOT / "STUDY_PLAN.md"
 HIL_FIRMWARE_PATH = REPO_ROOT / "firmware" / "esp32s3_hil" / "esp32s3_hil.ino"

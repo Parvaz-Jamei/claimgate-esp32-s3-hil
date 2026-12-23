@@ -10,20 +10,30 @@
 // Arduino-ESP32 core v3.x compatible (ledcAttach / ledcWrite / ledcChangeFrequency), with
 // compile-time fallback to core v2.x LEDC channel APIs.
 //
-// Serial protocol: UART0 115200 8N1, LF-terminated lines (CR ignored), JSON-line responses.
+// Integrates CodonTraceSwarm 0.13.0 (b1cd7dd):
+// - cts/LoopbackGuard.h: latch-on-fault pulse-window guard configured from firmware parameters.
+// - cts/LineFrame.h: optional CRC-16/CCITT-FALSE serial framing (<payload>*<XXXX>\n).
+//
+// Serial protocol: UART0 115200 8N1, LF-terminated lines (CR ignored in raw mode).
+// Default boot mode is raw JSONL for backward compatibility; "FRAME CRC16" switches
+// both directions to CRC-16/CCITT-FALSE framed lines.
 //   HELLO
 //   SELFTEST
 //   RESET
+//   FRAME CRC16 | FRAME RAW
 //   STEP <seed> <step> <G_x100> <arm> <mode>
 //   WDT_TEST
 
 #include <Arduino.h>
+#include <CodonTraceSwarm.h>
+#include <cts/LineFrame.h>
+#include <cts/LoopbackGuard.h>
 #include <driver/gpio.h>
 #include <esp_system.h>
 #include <esp_task_wdt.h>
 #include <esp_timer.h>
-#include <cmath>
 #include <cerrno>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -38,6 +48,9 @@
 
 namespace {
 
+constexpr const char *SWARM_LIB_VERSION = "0.13.0";
+constexpr const char *SWARM_LIB_COMMIT = "b1cd7dd";
+
 // Pin contract: bare jumper GPIO21 -> GPIO1. GPIO35/36/37 are Octal PSRAM and untouched.
 constexpr int PIN_PWM_OUT = 21;
 constexpr int PIN_CAPTURE_IN = 1;
@@ -47,8 +60,14 @@ constexpr uint8_t PWM_RES_BITS = 10;
 constexpr uint32_t PWM_MAX_DUTY = (1u << PWM_RES_BITS) - 1u;  // 1023
 constexpr int PWM_LEDC_CH_V2 = 0;
 
-constexpr uint32_t CAPTURE_SETTLE_US = 4000;
-constexpr uint32_t CAPTURE_WINDOW_US = 25000;  // 25 periods at 1 kHz; bounded timeout on 0%/100%
+constexpr uint32_t CAPTURE_SETTLE_US = 2000;
+constexpr uint32_t CAPTURE_WINDOW_US = 10000;  // 10 periods at 1 kHz; bounded timeout on 0%/100%
+
+// LoopbackGuard band for a 10 ms window at 1 kHz (+/-1 edge phase + 200 us poll overshoot).
+// Verified against baseline live_01 interior edge counts (19..22 edges); catches 0-edge
+// open/stuck faults and 2000 Hz mode=3 frequency glitches (~40 edges) cleanly.
+constexpr uint32_t GUARD_MIN_FREQ_HZ = 850u;
+constexpr uint32_t GUARD_MAX_FREQ_HZ = 1150u;
 
 // Locked PD controller constants (must match src/hil_study/protocol.py and STUDY_PLAN.md).
 constexpr double G_TARGET_MG_DL = 110.0;
@@ -81,13 +100,29 @@ volatile uint64_t g_period_sum_us = 0;
 bool g_has_prev_g = false;
 double g_prev_g = 0.0;
 
-// Static zero-heap UART line buffers.
+// Static zero-heap UART line buffers and CodonTraceSwarm LineFrame decoder.
 constexpr size_t LINE_BUF_CAP = 256;
-constexpr size_t RESP_BUF_CAP = 640;
+constexpr size_t RESP_BUF_CAP = 896;
+constexpr size_t FRAMED_BUF_CAP = RESP_BUF_CAP + 16;
 char g_line[LINE_BUF_CAP];
 size_t g_line_len = 0;
 bool g_line_overflow = false;
 char g_resp[RESP_BUF_CAP];
+char g_framed[FRAMED_BUF_CAP];
+bool g_crc16_mode = false;
+bool g_reported_frame_err = false;
+cts::LineFrameDecoder<LINE_BUF_CAP> g_frame_dec;
+
+cts::LoopbackConfig make_loopback_cfg() {
+  cts::LoopbackConfig cfg;
+  cfg.minFreqHz = GUARD_MIN_FREQ_HZ;
+  cfg.maxFreqHz = GUARD_MAX_FREQ_HZ;
+  cfg.stuckTimeoutUs = CAPTURE_WINDOW_US;
+  cfg.settleUs = CAPTURE_SETTLE_US;
+  cfg.maxDriftCount = 0u;
+  cfg.expectedTransitions = 2u;  // rising + falling edge per PWM period
+  return cfg;
+}
 
 void IRAM_ATTR on_capture_edge() {
   if (!g_cap_active) {
@@ -146,6 +181,8 @@ void pwm_write_duty_hw(uint32_t duty) {
 struct CaptureResult {
   uint32_t edges;
   uint32_t periods;
+  uint64_t window_us;
+  uint64_t end_us;
   double period_us;
   double duty_pct;
 };
@@ -168,6 +205,7 @@ CaptureResult capture_pwm_window() {
   while (static_cast<uint64_t>(esp_timer_get_time() - t_start) < CAPTURE_WINDOW_US) {
     delayMicroseconds(200);
   }
+  const int64_t t_end = esp_timer_get_time();
 
   portENTER_CRITICAL(&g_cap_mux);
   g_cap_active = false;
@@ -178,7 +216,8 @@ CaptureResult capture_pwm_window() {
   const uint64_t period_sum_us = g_period_sum_us;
   portEXIT_CRITICAL(&g_cap_mux);
 
-  CaptureResult out = {edges, period_count, 0.0, 0.0};
+  const uint64_t window_us = t_end >= t_start ? static_cast<uint64_t>(t_end - t_start) : 0ULL;
+  CaptureResult out = {edges, period_count, window_us, static_cast<uint64_t>(t_end), 0.0, 0.0};
   if (period_count >= 2 && high_count >= 2 && period_sum_us > 0) {
     const double avg_period = static_cast<double>(period_sum_us) / static_cast<double>(period_count);
     const double avg_high = static_cast<double>(high_sum_us) / static_cast<double>(high_count);
@@ -234,7 +273,11 @@ const char *reset_reason_str(esp_reset_reason_t r) {
 
 void format_firmware_sha256(char out_hex[65]) {
   static const char kHex[] = "0123456789abcdef";
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
   const esp_app_desc_t *desc = esp_app_get_description();
+#else
+  const esp_app_desc_t *desc = esp_ota_get_app_description();
+#endif
   for (size_t i = 0; i < 32; ++i) {
     const uint8_t b = desc->app_elf_sha256[i];
     out_hex[2 * i] = kHex[(b >> 4) & 0x0Fu];
@@ -251,7 +294,35 @@ void format_mac(char out_mac[18]) {
 }
 
 void emit_json(const char *msg) {
+  if (g_crc16_mode) {
+    if (cts::formatLineFrame(msg, std::strlen(msg), g_framed, sizeof(g_framed))) {
+      Serial.print(g_framed);
+      return;
+    }
+    static const char kFallback[] = "{\"ok\":false,\"err\":\"frame_encode\"}";
+    if (cts::formatLineFrame(kFallback, sizeof(kFallback) - 1, g_framed, sizeof(g_framed))) {
+      Serial.print(g_framed);
+    } else {
+      Serial.println(kFallback);
+    }
+    return;
+  }
   Serial.println(msg);
+}
+
+void emit_frame_error(const char *err_name) {
+  const int n = std::snprintf(
+      g_resp, sizeof(g_resp),
+      "{\"ok\":false,\"err\":\"%s\",\"crc_errors\":%llu,\"format_errors\":%llu,\"overflows\":%llu}",
+      err_name,
+      static_cast<unsigned long long>(g_frame_dec.crcErrors()),
+      static_cast<unsigned long long>(g_frame_dec.formatErrors()),
+      static_cast<unsigned long long>(g_frame_dec.overflows()));
+  if (n > 0 && static_cast<size_t>(n) < sizeof(g_resp)) {
+    emit_json(g_resp);
+  } else {
+    emit_json("{\"ok\":false,\"err\":\"frame_err\"}");
+  }
 }
 
 void handle_hello() {
@@ -265,7 +336,10 @@ void handle_hello() {
       "\"cpu_mhz\":%u,\"flash_bytes\":%u,\"psram_bytes\":%u,"
       "\"firmware_sha256\":\"%s\",\"reset_reason\":\"%s\","
       "\"pins\":{\"pwm_out\":%d,\"capture_in\":%d},"
-      "\"pwm_hz\":%u,\"pwm_bits\":%u,\"mac\":\"%s\"}",
+      "\"pwm_hz\":%u,\"pwm_bits\":%u,\"mac\":\"%s\","
+      "\"swarm_lib_version\":\"%s\",\"swarm_lib_commit\":\"%s\","
+      "\"frame_mode\":\"%s\",\"crc_errors\":%llu,"
+      "\"guard_min_hz\":%u,\"guard_max_hz\":%u}",
       static_cast<unsigned>(ESP.getChipRevision()),
       static_cast<unsigned>(ESP.getCpuFreqMHz()),
       static_cast<unsigned>(ESP.getFlashChipSize()),
@@ -276,7 +350,13 @@ void handle_hello() {
       PIN_CAPTURE_IN,
       static_cast<unsigned>(PWM_FREQ_HZ),
       static_cast<unsigned>(PWM_RES_BITS),
-      mac);
+      mac,
+      SWARM_LIB_VERSION,
+      SWARM_LIB_COMMIT,
+      g_crc16_mode ? "crc16" : "raw",
+      static_cast<unsigned long long>(g_frame_dec.crcErrors()),
+      static_cast<unsigned>(GUARD_MIN_FREQ_HZ),
+      static_cast<unsigned>(GUARD_MAX_FREQ_HZ));
   if (n > 0 && static_cast<size_t>(n) < sizeof(g_resp)) {
     emit_json(g_resp);
   } else {
@@ -292,8 +372,34 @@ void handle_reset() {
   emit_json("{\"ok\":true,\"cmd\":\"RESET\"}");
 }
 
+void handle_frame(const char *mode_arg) {
+  if (std::strcmp(mode_arg, "CRC16") == 0) {
+    g_crc16_mode = true;
+    g_frame_dec.reset();
+    g_reported_frame_err = false;
+  } else if (std::strcmp(mode_arg, "RAW") == 0) {
+    g_crc16_mode = false;
+    g_frame_dec.reset();
+    g_reported_frame_err = false;
+  } else {
+    emit_json("{\"ok\":false,\"cmd\":\"FRAME\",\"err\":\"bad_mode\"}");
+    return;
+  }
+  const int n = std::snprintf(
+      g_resp, sizeof(g_resp),
+      "{\"ok\":true,\"cmd\":\"FRAME\",\"mode\":\"%s\",\"crc_errors\":%llu}",
+      g_crc16_mode ? "crc16" : "raw",
+      static_cast<unsigned long long>(g_frame_dec.crcErrors()));
+  if (n > 0 && static_cast<size_t>(n) < sizeof(g_resp)) {
+    emit_json(g_resp);
+  } else {
+    emit_json("{\"ok\":false,\"cmd\":\"FRAME\",\"err\":\"tx_overflow\"}");
+  }
+}
+
 void handle_selftest() {
   static const uint32_t kSweeps[5] = {0, 25, 50, 75, 100};
+  const cts::LoopbackConfig guard_cfg = make_loopback_cfg();
   pwm_set_freq_hw(PWM_FREQ_HZ);
 
   size_t pos = 0;
@@ -313,22 +419,30 @@ void handle_selftest() {
     const double cmd_pct = (static_cast<double>(duty_hw) / static_cast<double>(PWM_MAX_DUTY)) * 100.0;
     const double err_pct = std::fabs(cap.duty_pct - cmd_pct);
     const bool interior = (duty_hw >= 5u && duty_hw <= PWM_MAX_DUTY - 5u);
-    const bool edges_ok = !interior || (cap.edges >= 10u);
+
+    // Fresh LoopbackGuard per sweep point so one failing point does not mask subsequent points.
+    cts::LoopbackGuard guard(guard_cfg);
+    if (interior) {
+      guard.observePulseWindow(cap.edges, cap.window_us, cap.end_us);
+    }
+    const bool edges_ok = !interior || (cap.edges >= 6u);
     const bool freq_ok = !interior || (cap.period_us >= 950.0 && cap.period_us <= 1050.0);
-    const bool pt_pass = edges_ok && freq_ok && (err_pct <= 2.5);
+    const bool pt_pass = !guard.latched() && edges_ok && freq_ok && (err_pct <= 2.5);
     if (!pt_pass) {
       all_pass = false;
     }
 
     written = std::snprintf(
         g_resp + pos, sizeof(g_resp) - pos,
-        "%s{\"duty_cmd\":%.2f,\"duty_cap\":%.2f,\"edges\":%u,\"period_us\":%.1f,\"err_pct\":%.2f,\"pass\":%s}",
+        "%s{\"duty_cmd\":%.2f,\"duty_cap\":%.2f,\"edges\":%u,\"period_us\":%.1f,"
+        "\"err_pct\":%.2f,\"guard_fault\":\"%s\",\"pass\":%s}",
         i ? "," : "",
         cmd_pct,
         cap.duty_pct,
         static_cast<unsigned>(cap.edges),
         cap.period_us,
         err_pct,
+        cts::loopbackFaultName(guard.fault()),
         pt_pass ? "true" : "false");
     if (written < 0 || static_cast<size_t>(written) >= sizeof(g_resp) - pos) {
       pwm_write_duty_hw(0);
@@ -446,6 +560,13 @@ void handle_step(char *args) {
 
   const double duty_cmd_pct = (static_cast<double>(duty_cmd) / static_cast<double>(PWM_MAX_DUTY)) * 100.0;
   const bool interior = (duty_cmd >= 5u && duty_cmd <= PWM_MAX_DUTY - 5u);
+
+  // Fresh LoopbackGuard per STEP so an injected fault never masks later clean steps.
+  cts::LoopbackGuard guard(make_loopback_cfg());
+  if (interior) {
+    guard.observePulseWindow(cap.edges, cap.window_us, cap.end_us);
+  }
+
   if (interior && cap.edges == 0u) {
     fault_flag |= FAULT_NO_EDGES;
   }
@@ -455,13 +576,17 @@ void handle_step(char *args) {
   if (cap.period_us > 0.0 && (cap.period_us < 950.0 || cap.period_us > 1050.0)) {
     fault_flag |= FAULT_FREQ_DRIFT;
   }
+  if (guard.fault() == cts::LoopbackFault::FreqDrift) {
+    fault_flag |= FAULT_FREQ_DRIFT;
+  }
 
   const double u_eff = (cap.duty_pct / 100.0) * U_MAX_MU_MIN;
   const int n = std::snprintf(
       g_resp, sizeof(g_resp),
       "{\"ok\":true,\"cmd\":\"STEP\",\"seed\":%ld,\"step\":%ld,\"arm\":%ld,\"mode\":%ld,"
-      "\"u_cmd\":%.4f,\"duty_cmd\":%u,\"duty_cap\":%.4f,\"edges\":%u,\"period_us\":%.2f,"
-      "\"u_eff\":%.4f,\"latency_us\":%u,\"fault_flag\":%u}",
+      "\"u_cmd\":%.4f,\"duty_cmd\":%u,\"duty_cap\":%.4f,\"edges\":%u,\"window_us\":%llu,"
+      "\"period_us\":%.2f,\"u_eff\":%.4f,\"latency_us\":%u,\"fault_flag\":%u,"
+      "\"guard_fault\":\"%s\",\"guard_latched\":%s,\"crc_errors\":%llu}",
       seed,
       step,
       arm,
@@ -470,10 +595,14 @@ void handle_step(char *args) {
       static_cast<unsigned>(duty_cmd),
       cap.duty_pct,
       static_cast<unsigned>(cap.edges),
+      static_cast<unsigned long long>(cap.window_us),
       cap.period_us,
       u_eff,
       static_cast<unsigned>(latency_us),
-      static_cast<unsigned>(fault_flag));
+      static_cast<unsigned>(fault_flag),
+      cts::loopbackFaultName(guard.fault()),
+      guard.latched() ? "true" : "false",
+      static_cast<unsigned long long>(g_frame_dec.crcErrors()));
   if (n > 0 && static_cast<size_t>(n) < sizeof(g_resp)) {
     emit_json(g_resp);
   } else {
@@ -512,6 +641,8 @@ void handle_line(char *line) {
     handle_reset();
   } else if (std::strcmp(line, "WDT_TEST") == 0) {
     handle_wdt_test();
+  } else if (std::strncmp(line, "FRAME ", 6) == 0) {
+    handle_frame(line + 6);
   } else if (std::strncmp(line, "STEP ", 5) == 0) {
     handle_step(line + 5);
   } else if (line[0] != '\0') {
@@ -532,6 +663,48 @@ void setup() {
 void loop() {
   while (Serial.available() > 0) {
     const int raw = Serial.read();
+    if (g_crc16_mode) {
+      const char *payload = nullptr;
+      size_t plen = 0;
+      const cts::LineFrameCode code =
+          g_frame_dec.feed(static_cast<uint8_t>(raw), payload, plen);
+      if (code == cts::LineFrameCode::Ok) {
+        g_reported_frame_err = false;
+        if (plen < LINE_BUF_CAP) {
+          std::memcpy(g_line, payload, plen);
+          g_line[plen] = '\0';
+          handle_line(g_line);
+        } else {
+          emit_frame_error("line_overflow");
+        }
+      } else if (code == cts::LineFrameCode::BadCrc) {
+        g_reported_frame_err = false;
+        emit_frame_error("bad_crc");
+      } else if (code == cts::LineFrameCode::BadFormat) {
+        if (!g_reported_frame_err) {
+          emit_frame_error("bad_frame");
+          if (raw != '\n') {
+            g_reported_frame_err = true;
+          }
+        } else if (raw == '\n') {
+          g_reported_frame_err = false;
+        }
+      } else if (code == cts::LineFrameCode::Overflow) {
+        if (!g_reported_frame_err) {
+          emit_frame_error("line_overflow");
+          g_reported_frame_err = true;
+        }
+      } else if (code == cts::LineFrameCode::InvalidChar) {
+        if (!g_reported_frame_err) {
+          emit_frame_error("invalid_char");
+          g_reported_frame_err = true;
+        }
+      } else if (raw == '\n') {
+        g_reported_frame_err = false;
+      }
+      continue;
+    }
+
     if (raw == '\r') {
       continue;
     }

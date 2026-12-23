@@ -99,7 +99,9 @@ def test_python_sources_contain_no_persian_characters() -> None:
             assert not bad, f"Non-ASCII Arabic/Persian characters in {path}"
 
 
-def test_raw_data_dir_stays_empty() -> None:
+def test_raw_data_contains_no_synthetic_runs() -> None:
     raw_dir = Path(__file__).resolve().parents[1] / "data" / "raw"
-    entries = sorted(p.name for p in raw_dir.iterdir())
-    assert entries == [".gitkeep"]
+    for manifest_path in raw_dir.rglob("run_manifest.json"):
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        assert manifest.get("data_source") == "LIVE_ESP32S3_HARDWARE", manifest_path
+        assert manifest.get("synthetic") is False, manifest_path

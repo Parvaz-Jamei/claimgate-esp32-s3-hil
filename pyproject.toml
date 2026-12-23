@@ -12,7 +12,7 @@ description = "Companion hardware-in-the-loop (HIL) validation study for ClaimGa
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
-authors = [{ name = "Parvaz Jamei" }]
+authors = [{ name = "Parvaz Jamei", email = "parvaz.nic@gmail.com" }]
 dependencies = [
   "numpy>=1.26",
   "scipy>=1.11",

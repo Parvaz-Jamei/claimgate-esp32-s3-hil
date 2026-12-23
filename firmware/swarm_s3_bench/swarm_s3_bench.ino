@@ -207,13 +207,25 @@ static bool test_monitored_clock_rollback() {
   limits.requireKnownUncertainty = true;
   cts::MonitoredClock clk(g_time_src, limits);
 
-  g_time_src.obs = {1800000000000ULL, 1000ULL, 50ULL, 10ULL, true, true, true};
+  g_time_src.obs.utcMs = 1800000000000ULL;
+  g_time_src.obs.monotonicMs = 1000ULL;
+  g_time_src.obs.syncAgeMs = 50ULL;
+  g_time_src.obs.uncertaintyMs = 10ULL;
+  g_time_src.obs.synchronized = true;
+  g_time_src.obs.ageKnown = true;
+  g_time_src.obs.uncertaintyKnown = true;
   cts::ClockReading r1 = clk.read();
   if (!r1.synchronized) {
     return false;
   }
   // Roll monotonic clock backwards: must latch MonotonicRollback fault.
-  g_time_src.obs = {1800000000100ULL, 900ULL, 50ULL, 10ULL, true, true, true};
+  g_time_src.obs.utcMs = 1800000000100ULL;
+  g_time_src.obs.monotonicMs = 900ULL;
+  g_time_src.obs.syncAgeMs = 50ULL;
+  g_time_src.obs.uncertaintyMs = 10ULL;
+  g_time_src.obs.synchronized = true;
+  g_time_src.obs.ageKnown = true;
+  g_time_src.obs.uncertaintyKnown = true;
   cts::ClockReading r2 = clk.read();
   const cts::ClockHealth &h = clk.health();
   return (!r2.synchronized) && h.latched && (h.state == cts::ClockState::MonotonicRollback);

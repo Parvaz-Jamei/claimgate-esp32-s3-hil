@@ -1,0 +1,650 @@
+{
+  "baseline_comparison_dataset": "live_01",
+  "bundle_sha256_equal": false,
+  "journal_chain_tip_equal": false,
+  "overhead_delta": {
+    "t_hil_step_ms_delta": 9.76,
+    "t_hil_step_pct_delta": 27.82,
+    "telemetry_bytes_delta": 1971441
+  },
+  "primary_dataset": "joint_30",
+  "rocrate_digest_equal": false,
+  "runs": {
+    "joint_30": {
+      "arms": {
+        "closed_loop_pd": {
+          "max_abs_duty_err_pct": {
+            "max": 0.268,
+            "mean": 0.1367,
+            "min": 0.0743,
+            "n": 30,
+            "sd": 0.0571
+          },
+          "mean_abs_duty_err_pct": {
+            "max": 0.0697,
+            "mean": 0.0367,
+            "min": 0.0176,
+            "n": 30,
+            "sd": 0.0112
+          },
+          "mean_u_cmd_mu_min": {
+            "max": 30.7635,
+            "mean": 26.6211,
+            "min": 21.6885,
+            "n": 30,
+            "sd": 2.5343
+          },
+          "mean_u_eff_mu_min": {
+            "max": 30.7024,
+            "mean": 26.5897,
+            "min": 21.6637,
+            "n": 30,
+            "sd": 2.5344
+          },
+          "per_seed_arm_mean_latency_us": {
+            "max": 14.59,
+            "mean": 14.3537,
+            "min": 13.68,
+            "n": 30,
+            "sd": 0.1852
+          },
+          "tar_gt_180_pct": {
+            "max": 20.4861,
+            "mean": 15.8333,
+            "min": 9.0278,
+            "n": 30,
+            "sd": 2.6169
+          },
+          "tbr_lt_70_pct": {
+            "max": 0.0,
+            "mean": 0.0,
+            "min": 0.0,
+            "n": 30,
+            "sd": 0.0
+          },
+          "tir_70_180_pct": {
+            "max": 90.9722,
+            "mean": 84.1667,
+            "min": 79.5139,
+            "n": 30,
+            "sd": 2.6169
+          },
+          "total_insulin_cmd_U_24h": {
+            "max": 44.2994,
+            "mean": 38.3344,
+            "min": 31.2314,
+            "n": 30,
+            "sd": 3.6494
+          },
+          "total_insulin_eff_U_24h": {
+            "max": 44.2115,
+            "mean": 38.2891,
+            "min": 31.1957,
+            "n": 30,
+            "sd": 3.6496
+          }
+        },
+        "fixed_basal": {
+          "max_abs_duty_err_pct": {
+            "max": 0.0922,
+            "mean": 0.0354,
+            "min": 0.0122,
+            "n": 30,
+            "sd": 0.0228
+          },
+          "mean_abs_duty_err_pct": {
+            "max": 0.043,
+            "mean": 0.0161,
+            "min": 0.012,
+            "n": 30,
+            "sd": 0.0089
+          },
+          "mean_u_cmd_mu_min": {
+            "max": 15.0,
+            "mean": 15.0,
+            "min": 15.0,
+            "n": 30,
+            "sd": 0.0
+          },
+          "mean_u_eff_mu_min": {
+            "max": 15.063,
+            "mean": 14.999,
+            "min": 14.9718,
+            "n": 30,
+            "sd": 0.0144
+          },
+          "per_seed_arm_mean_latency_us": {
+            "max": 7.81,
+            "mean": 7.694,
+            "min": 7.18,
+            "n": 30,
+            "sd": 0.1459
+          },
+          "tar_gt_180_pct": {
+            "max": 94.0972,
+            "mean": 76.1458,
+            "min": 52.7778,
+            "n": 30,
+            "sd": 10.6605
+          },
+          "tbr_lt_70_pct": {
+            "max": 0.0,
+            "mean": 0.0,
+            "min": 0.0,
+            "n": 30,
+            "sd": 0.0
+          },
+          "tir_70_180_pct": {
+            "max": 47.2222,
+            "mean": 23.8542,
+            "min": 5.9028,
+            "n": 30,
+            "sd": 10.6605
+          },
+          "total_insulin_cmd_U_24h": {
+            "max": 21.6,
+            "mean": 21.6,
+            "min": 21.6,
+            "n": 30,
+            "sd": 0.0
+          },
+          "total_insulin_eff_U_24h": {
+            "max": 21.6907,
+            "mean": 21.5985,
+            "min": 21.5594,
+            "n": 30,
+            "sd": 0.0208
+          }
+        },
+        "shuffled_glucose": {
+          "max_abs_duty_err_pct": {
+            "max": 0.335,
+            "mean": 0.1719,
+            "min": 0.0756,
+            "n": 30,
+            "sd": 0.0687
+          },
+          "mean_abs_duty_err_pct": {
+            "max": 0.057,
+            "mean": 0.0384,
+            "min": 0.021,
+            "n": 30,
+            "sd": 0.0118
+          },
+          "mean_u_cmd_mu_min": {
+            "max": 33.0231,
+            "mean": 28.4913,
+            "min": 22.9983,
+            "n": 30,
+            "sd": 2.4635
+          },
+          "mean_u_eff_mu_min": {
+            "max": 32.9609,
+            "mean": 28.4573,
+            "min": 22.9351,
+            "n": 30,
+            "sd": 2.4514
+          },
+          "per_seed_arm_mean_latency_us": {
+            "max": 14.86,
+            "mean": 14.58,
+            "min": 14.14,
+            "n": 30,
+            "sd": 0.1516
+          },
+          "tar_gt_180_pct": {
+            "max": 37.5,
+            "mean": 30.3588,
+            "min": 21.5278,
+            "n": 30,
+            "sd": 4.2317
+          },
+          "tbr_lt_70_pct": {
+            "max": 20.8333,
+            "mean": 9.0278,
+            "min": 0.0,
+            "n": 30,
+            "sd": 8.1395
+          },
+          "tir_70_180_pct": {
+            "max": 78.4722,
+            "mean": 60.6134,
+            "min": 45.8333,
+            "n": 30,
+            "sd": 8.2861
+          },
+          "total_insulin_cmd_U_24h": {
+            "max": 47.5533,
+            "mean": 41.0275,
+            "min": 33.1176,
+            "n": 30,
+            "sd": 3.5475
+          },
+          "total_insulin_eff_U_24h": {
+            "max": 47.4637,
+            "mean": 40.9785,
+            "min": 33.0265,
+            "n": 30,
+            "sd": 3.53
+          }
+        }
+      },
+      "ceiling_measured": false,
+      "claim_grade": 4,
+      "claim_public_name": "replicated_effect",
+      "comparisons": [
+        {
+          "a": "closed_loop_pd",
+          "b": "fixed_basal",
+          "ci95_high_pp": 63.6343,
+          "ci95_low_pp": 56.9216,
+          "correction": "holm",
+          "effect_size_dz": 6.3286,
+          "mean_delta_pp": 60.3125,
+          "p_holm": 9.99950002499875e-05,
+          "p_raw": 4.999750012499375e-05,
+          "test": "paired_sign_flip_bca"
+        },
+        {
+          "a": "closed_loop_pd",
+          "b": "shuffled_glucose",
+          "ci95_high_pp": 26.7824,
+          "ci95_low_pp": 20.5208,
+          "correction": "holm",
+          "effect_size_dz": 2.6202,
+          "mean_delta_pp": 23.5532,
+          "p_holm": 9.99950002499875e-05,
+          "p_raw": 4.999750012499375e-05,
+          "test": "paired_sign_flip_bca"
+        }
+      ],
+      "crc16_framing": true,
+      "data_source": "LIVE_ESP32S3_HARDWARE",
+      "device_crc_errors_max": 0,
+      "digests": {
+        "bundle_digest": "b21b213ac000b2d462ff5a34ccb6f1cebee217f1159a9268926e566a6bd00b4c",
+        "bundle_sha256": "f09ef3cacd7d26e9d267272fe908ea66626e2773303b4b47a3c5bbd80090840f",
+        "config_digest": "e9dc19afc2616658f68ba9d96884feec9f0477c47432a79d559dbac6ea5c955c",
+        "firmware_sha256": "854e464dfb24c0b92f5a5a48b0cc7f3183a087571e0d28ea720668cad4661c12",
+        "journal_chain_tip": "0e7cb03a66acae6c8f5be7ea1fea0507f98725577bbcfd14cafb3b2500c8aae3",
+        "preregistration_digest": "66b769321127cf8753b3049a5d385a706dff79017a885651948045fe9202247a",
+        "rocrate_digest": "e0905d47cc86c2e51766c12715014be171e053744a2ae1b0395d850768bede2b",
+        "rocrate_sha256": "df2b67191c25b4cacbfd83b4c8920de76458a90511cabddfeb0cba424f25d407",
+        "verdict_digest": "27adec160955f4e2e2e44240108f60e048fb954bcecd3e292c2e2f2428646f8e",
+        "verdict_digest_scope": "ClaimAuditReport {schema_version, achieved_level, public_name, missing_for_next, warnings}"
+      },
+      "fault_suite": {
+        "passed": 16,
+        "total": 16
+      },
+      "guard_fault_counts": {
+        "none": 25920
+      },
+      "heldout_faults": {
+        "passed": 5,
+        "total": 5
+      },
+      "host_crc_errors": 0,
+      "missing_for_next": [
+        "archived_artifact_or_doi"
+      ],
+      "n_seeds": 30,
+      "n_steps_per_arm": 288,
+      "pwm_interior_diagnostics": {
+        "edges_histogram": {
+          "19": 4,
+          "20": 19942,
+          "21": 4639,
+          "22": 45
+        },
+        "interior_step_count": 24630,
+        "period_us_max": 1000.11,
+        "period_us_min": 999.6
+      },
+      "risk_bar_met": false,
+      "run_dir": "joint_30",
+      "swarm_lib_commit": "b1cd7dd",
+      "swarm_lib_version": "0.13.0",
+      "synthetic": false,
+      "telemetry_jsonl_bytes": 8895863,
+      "timing": {
+        "max_per_seed_arm_key": "seed=1007,arm=shuffled_glucose",
+        "max_per_seed_arm_mean_t_mcu_us": 14.86,
+        "max_per_seed_mean_seed": 1003,
+        "max_per_seed_mean_t_mcu_us": 12.36,
+        "t_mcu_max_us": 26.0,
+        "t_mcu_mean_us": 12.21,
+        "t_mcu_median_us": 14.0,
+        "t_mcu_min_us": 6.0,
+        "t_mcu_p95_us": 16.0,
+        "t_mcu_p99_us": 18.0,
+        "wall_clock": {
+          "available": true,
+          "mean_t_hil_step_ms": 44.838,
+          "source": "file_mtime_delta(events.journal.lock -> run_manifest.json)",
+          "total_elapsed_s": 1162.199
+        }
+      },
+      "total_fault_steps": 0,
+      "total_steps": 25920
+    },
+    "live_01": {
+      "arms": {
+        "closed_loop_pd": {
+          "max_abs_duty_err_pct": {
+            "max": 0.3024,
+            "mean": 0.1337,
+            "min": 0.0658,
+            "n": 30,
+            "sd": 0.0632
+          },
+          "mean_abs_duty_err_pct": {
+            "max": 0.0629,
+            "mean": 0.0351,
+            "min": 0.0204,
+            "n": 30,
+            "sd": 0.0119
+          },
+          "mean_u_cmd_mu_min": {
+            "max": 30.7202,
+            "mean": 26.6162,
+            "min": 21.667,
+            "n": 30,
+            "sd": 2.537
+          },
+          "mean_u_eff_mu_min": {
+            "max": 30.7292,
+            "mean": 26.5926,
+            "min": 21.6721,
+            "n": 30,
+            "sd": 2.5336
+          },
+          "per_seed_arm_mean_latency_us": {
+            "max": 9.7,
+            "mean": 9.514,
+            "min": 9.32,
+            "n": 30,
+            "sd": 0.095
+          },
+          "tar_gt_180_pct": {
+            "max": 20.4861,
+            "mean": 15.8218,
+            "min": 9.0278,
+            "n": 30,
+            "sd": 2.6074
+          },
+          "tbr_lt_70_pct": {
+            "max": 0.0,
+            "mean": 0.0,
+            "min": 0.0,
+            "n": 30,
+            "sd": 0.0
+          },
+          "tir_70_180_pct": {
+            "max": 90.9722,
+            "mean": 84.1782,
+            "min": 79.5139,
+            "n": 30,
+            "sd": 2.6074
+          },
+          "total_insulin_cmd_U_24h": {
+            "max": 44.2371,
+            "mean": 38.3273,
+            "min": 31.2005,
+            "n": 30,
+            "sd": 3.6532
+          },
+          "total_insulin_eff_U_24h": {
+            "max": 44.25,
+            "mean": 38.2933,
+            "min": 31.2078,
+            "n": 30,
+            "sd": 3.6484
+          }
+        },
+        "fixed_basal": {
+          "max_abs_duty_err_pct": {
+            "max": 0.1022,
+            "mean": 0.0322,
+            "min": 0.0122,
+            "n": 30,
+            "sd": 0.0319
+          },
+          "mean_abs_duty_err_pct": {
+            "max": 0.0451,
+            "mean": 0.0174,
+            "min": 0.0117,
+            "n": 30,
+            "sd": 0.01
+          },
+          "mean_u_cmd_mu_min": {
+            "max": 15.0,
+            "mean": 15.0,
+            "min": 15.0,
+            "n": 30,
+            "sd": 0.0
+          },
+          "mean_u_eff_mu_min": {
+            "max": 15.019,
+            "mean": 14.9983,
+            "min": 14.9728,
+            "n": 30,
+            "sd": 0.009
+          },
+          "per_seed_arm_mean_latency_us": {
+            "max": 3.4,
+            "mean": 3.298,
+            "min": 3.22,
+            "n": 30,
+            "sd": 0.0427
+          },
+          "tar_gt_180_pct": {
+            "max": 94.0972,
+            "mean": 76.1343,
+            "min": 52.7778,
+            "n": 30,
+            "sd": 10.6651
+          },
+          "tbr_lt_70_pct": {
+            "max": 0.0,
+            "mean": 0.0,
+            "min": 0.0,
+            "n": 30,
+            "sd": 0.0
+          },
+          "tir_70_180_pct": {
+            "max": 47.2222,
+            "mean": 23.8657,
+            "min": 5.9028,
+            "n": 30,
+            "sd": 10.6651
+          },
+          "total_insulin_cmd_U_24h": {
+            "max": 21.6,
+            "mean": 21.6,
+            "min": 21.6,
+            "n": 30,
+            "sd": 0.0
+          },
+          "total_insulin_eff_U_24h": {
+            "max": 21.6274,
+            "mean": 21.5976,
+            "min": 21.5608,
+            "n": 30,
+            "sd": 0.0129
+          }
+        },
+        "shuffled_glucose": {
+          "max_abs_duty_err_pct": {
+            "max": 0.2933,
+            "mean": 0.1918,
+            "min": 0.0811,
+            "n": 30,
+            "sd": 0.0715
+          },
+          "mean_abs_duty_err_pct": {
+            "max": 0.0534,
+            "mean": 0.0352,
+            "min": 0.0225,
+            "n": 30,
+            "sd": 0.0089
+          },
+          "mean_u_cmd_mu_min": {
+            "max": 32.9866,
+            "mean": 28.4874,
+            "min": 22.9801,
+            "n": 30,
+            "sd": 2.4646
+          },
+          "mean_u_eff_mu_min": {
+            "max": 32.9967,
+            "mean": 28.46,
+            "min": 22.9426,
+            "n": 30,
+            "sd": 2.4745
+          },
+          "per_seed_arm_mean_latency_us": {
+            "max": 9.35,
+            "mean": 9.2493,
+            "min": 9.14,
+            "n": 30,
+            "sd": 0.064
+          },
+          "tar_gt_180_pct": {
+            "max": 37.1528,
+            "mean": 30.3241,
+            "min": 21.5278,
+            "n": 30,
+            "sd": 4.176
+          },
+          "tbr_lt_70_pct": {
+            "max": 20.8333,
+            "mean": 9.0162,
+            "min": 0.0,
+            "n": 30,
+            "sd": 8.1275
+          },
+          "tir_70_180_pct": {
+            "max": 78.4722,
+            "mean": 60.6597,
+            "min": 45.8333,
+            "n": 30,
+            "sd": 8.3573
+          },
+          "total_insulin_cmd_U_24h": {
+            "max": 47.5007,
+            "mean": 41.0219,
+            "min": 33.0913,
+            "n": 30,
+            "sd": 3.5491
+          },
+          "total_insulin_eff_U_24h": {
+            "max": 47.5152,
+            "mean": 40.9824,
+            "min": 33.0373,
+            "n": 30,
+            "sd": 3.5633
+          }
+        }
+      },
+      "ceiling_measured": false,
+      "claim_grade": 4,
+      "claim_public_name": "replicated_effect",
+      "comparisons": [
+        {
+          "a": "closed_loop_pd",
+          "b": "fixed_basal",
+          "ci95_high_pp": 63.645,
+          "ci95_low_pp": 56.9208,
+          "correction": "holm",
+          "effect_size_dz": 6.3191,
+          "mean_delta_pp": 60.3125,
+          "p_holm": 9.99950002499875e-05,
+          "p_raw": 4.999750012499375e-05,
+          "test": "paired_sign_flip_bca"
+        },
+        {
+          "a": "closed_loop_pd",
+          "b": "shuffled_glucose",
+          "ci95_high_pp": 26.7708,
+          "ci95_low_pp": 20.463,
+          "correction": "holm",
+          "effect_size_dz": 2.5977,
+          "mean_delta_pp": 23.5185,
+          "p_holm": 9.99950002499875e-05,
+          "p_raw": 4.999750012499375e-05,
+          "test": "paired_sign_flip_bca"
+        }
+      ],
+      "crc16_framing": false,
+      "data_source": "LIVE_ESP32S3_HARDWARE",
+      "device_crc_errors_max": 0,
+      "digests": {
+        "bundle_digest": "7c736fb27b783845532579cf302aff77072fe5d03ccd529713dc41c0efb80819",
+        "bundle_sha256": "0faa7b4be02031c3f5c083b1851ae4ff0482885a669601712d4689bdab14bc91",
+        "config_digest": "e9dc19afc2616658f68ba9d96884feec9f0477c47432a79d559dbac6ea5c955c",
+        "firmware_sha256": "e7cdd9ce245744b0aeb3f336f8b8078454e3cda8148dbb4e530af36760d70f5c",
+        "journal_chain_tip": "4ac9237a6f4985d201672f8227df01eab85735f910e6a4ef3591c09cc1dcba4b",
+        "preregistration_digest": "66b769321127cf8753b3049a5d385a706dff79017a885651948045fe9202247a",
+        "rocrate_digest": "88782b9a3877294233eda034d6deba5480a50604cc9fc4d376eda6ce5eb44a9a",
+        "rocrate_sha256": "970119944141b7e2398c5101eda6329e982ec4d77367a285cad0241c19842441",
+        "verdict_digest": "27adec160955f4e2e2e44240108f60e048fb954bcecd3e292c2e2f2428646f8e",
+        "verdict_digest_scope": "ClaimAuditReport {schema_version, achieved_level, public_name, missing_for_next, warnings}"
+      },
+      "fault_suite": {
+        "passed": 16,
+        "total": 16
+      },
+      "guard_fault_counts": null,
+      "heldout_faults": {
+        "passed": 5,
+        "total": 5
+      },
+      "host_crc_errors": 0,
+      "missing_for_next": [
+        "archived_artifact_or_doi"
+      ],
+      "n_seeds": 30,
+      "n_steps_per_arm": 288,
+      "pwm_interior_diagnostics": {
+        "edges_histogram": {
+          "19": 5,
+          "20": 20322,
+          "21": 4278,
+          "22": 24
+        },
+        "interior_step_count": 24629,
+        "period_us_max": 1000.11,
+        "period_us_min": 999.89
+      },
+      "risk_bar_met": false,
+      "run_dir": "live_01",
+      "swarm_lib_commit": null,
+      "swarm_lib_version": null,
+      "synthetic": false,
+      "telemetry_jsonl_bytes": 6924422,
+      "timing": {
+        "max_per_seed_arm_key": "seed=1003,arm=closed_loop_pd",
+        "max_per_seed_arm_mean_t_mcu_us": 9.7,
+        "max_per_seed_mean_seed": 1003,
+        "max_per_seed_mean_t_mcu_us": 7.4,
+        "t_mcu_max_us": 19.0,
+        "t_mcu_mean_us": 7.35,
+        "t_mcu_median_us": 9.0,
+        "t_mcu_min_us": 3.0,
+        "t_mcu_p95_us": 10.0,
+        "t_mcu_p99_us": 12.0,
+        "wall_clock": {
+          "available": true,
+          "mean_t_hil_step_ms": 35.078,
+          "source": "file_mtime_delta(events.journal.lock -> run_manifest.json)",
+          "total_elapsed_s": 909.234
+        }
+      },
+      "total_fault_steps": 0,
+      "total_steps": 25920
+    }
+  },
+  "schema": "claimgate_hil_run_comparison_v1",
+  "verdict_digest_equal": true
+}

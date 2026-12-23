@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use this companion study repository or its datasets, please cite it using the metadata below."
+title: "claimgate-esp32-s3-hil: Companion Bare-Wire PWM HIL Benchmark"
+type: software
+authors:
+  - family-names: Jamei
+    given-names: Parvaz
+    email: parvaz.nic@gmail.com
+version: 0.1.0
+date-released: 2026-12-23
+license: MIT
+repository-code: "https://github.com/Parvaz-Jamei/claimgate-esp32-s3-hil"
+abstract: >-
+  Reproducibility code, ESP32-S3 Arduino firmware (bare jumper GPIO21 to GPIO1;
+  no internal DAC, no RC filter, no Wi-Fi), fault-injection suites, and
+  analysis scripts for a non-clinical ClaimGate hardware-in-the-loop benchmark
+  integrating codontrace-genesis and CodonTraceSwarm 0.13.0. Zenodo DOI pending.
+keywords:
+  - claimgate
+  - esp32-s3
+  - hardware-in-the-loop
+  - reproducibility
+  - ro-crate
+  - non-clinical

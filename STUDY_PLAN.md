@@ -15,7 +15,7 @@
 2. Physical actuation/sensing loopback consists solely of a **bare jumper wire `GPIO21 -> GPIO1`**.
 3. `GPIO35`, `GPIO36`, and `GPIO37` are **wired to Octal PSRAM (N16R8)** and are strictly untouched.
 4. **No Wi-Fi** or network radio is required or enabled in the HIL loop.
-5. `analogRead()` is **not** used for PWM loopback. Duty cycle and period are measured via an `IRAM_ATTR` edge-capture interrupt using `esp_timer_get_time()` and `gpio_get_level(GPIO_NUM_1)` on `INPUT_PULLDOWN`, with a bounded 25 ms capture timeout for constant LOW (0%), constant HIGH (100%), or disconnected wire.
+5. `analogRead()` is **not** used for PWM loopback. Duty cycle and period are measured via an `IRAM_ATTR` edge-capture interrupt using `esp_timer_get_time()` and `gpio_get_level(GPIO_NUM_1)` on `INPUT_PULLDOWN`, with a bounded 10 ms capture window (10 cycles at 1 kHz; 2 ms settle) for constant LOW (0%), constant HIGH (100%), or disconnected wire.
 6. All `data/sim_smoke/` outputs are explicitly tagged `SYNTHETIC_SIM_SMOKE_ONLY`. Live silicon runs write to `data/raw/` (or `data/hardware/<run_id>/`) tagged `LIVE_ESP32S3_HARDWARE`.
 
 ---
