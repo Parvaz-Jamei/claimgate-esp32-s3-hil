@@ -1,0 +1,15 @@
+{
+  "schema": "cts_generality_heap_probe_v1",
+  "no_extreme_exp": 0,
+  "split": {
+    "m32_clk": 0,
+    "valid_100": 0,
+    "bad_no_ext_100": 0,
+    "first_1e400_alone": -1672,
+    "second_1e400_alone": 0
+  },
+  "pass1": -1672,
+  "pass2": 0,
+  "pass2_cmd_ok": 100,
+  "pass2_cmd_rejected": 100
+}

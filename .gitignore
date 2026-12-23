@@ -22,5 +22,8 @@ data/hardware/*
 figures/*.png
 figures/*.pdf
 figures/*.svg
+# Keep manuscript drafts out of the public companion code repository
+manuscript/
+# Note: figures_v3/ is intentionally left unignored pending release/archive decision
 *.lock
 .journal*

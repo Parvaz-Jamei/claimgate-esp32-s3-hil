@@ -1,0 +1,53 @@
+{
+  "schema": "cts_generality_s3_stress_v1",
+  "pass": false,
+  "lineframe": {
+    "roundtrips_ok": 10000,
+    "total_us": 1432956,
+    "avg_us": 143.3,
+    "errors_injected": 1000,
+    "errors_rejected": 1000,
+    "reset_recover": true,
+    "heap_delta": 0
+  },
+  "gpio_sweep": {
+    "tx": 21,
+    "rx": 1,
+    "dom_a_200hz": {
+      "ok_edges": 79,
+      "ok_us": 200001,
+      "ok": true,
+      "fault_edges": 140,
+      "fault_us": 200000,
+      "fault_drift": true
+    },
+    "dom_b_1000hz": {
+      "ok_edges": 399,
+      "ok_us": 200001,
+      "ok": true,
+      "fault_edges": 800,
+      "fault_us": 200004,
+      "fault_drift": true
+    },
+    "dom_c_5000hz": {
+      "ok_edges": 2000,
+      "ok_us": 200004,
+      "ok": true,
+      "fault_edges": 999,
+      "fault_us": 200001,
+      "fault_drift": true
+    },
+    "level_ok": true,
+    "stuck_low_grace": true,
+    "stuck_low_latch": true,
+    "stuck_high_grace": true,
+    "stuck_high_latch": true
+  },
+  "misc": {
+    "millis32_wrap_ok": true,
+    "clock_rollback_latch": true,
+    "cmd_ok": 100,
+    "cmd_rejected": 100,
+    "heap_delta": -1672
+  }
+}
