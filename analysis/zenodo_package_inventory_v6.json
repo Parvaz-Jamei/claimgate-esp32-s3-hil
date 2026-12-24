@@ -30,12 +30,12 @@
     "*.lock",
     "data/raw/joint_01/ (early 5-seed smoke run; use --include-joint-01 to add)"
   ],
-  "file_count": 137,
+  "file_count": 138,
   "files": [
     {
-      "bytes": 871,
+      "bytes": 960,
       "path": "CITATION.cff",
-      "sha256": "99d3c3fed95a008fa0027a6682bf7409c22e6932d0b71dff4c4b7b44100408cd"
+      "sha256": "77fe67b839867c1041c5a41d9db24282aeba3e43f1d17af72334a5737c0d81c6"
     },
     {
       "bytes": 1069,
@@ -43,9 +43,9 @@
       "sha256": "ae5428ace7c749f347494d1a73085188fa5bbcf6113bb09dd2c53f4acf00657e"
     },
     {
-      "bytes": 7494,
+      "bytes": 7654,
       "path": "README.md",
-      "sha256": "8b21bb76fd6ebf67813a878e20724ba39e4c728cbbee18f0231143c73cdfc18d"
+      "sha256": "c7c0b554b5efd7f68490509f2b209d479d56b78d8d33cef2cd62e3f48a12f50e"
     },
     {
       "bytes": 12029,
@@ -56,6 +56,11 @@
       "bytes": 3850,
       "path": "VERSIONS.md",
       "sha256": "6924e79799cf1781218735a0ee471d694da7d9e78c83900e98f9fa3f18013afa"
+    },
+    {
+      "bytes": 27323,
+      "path": "analysis/doi_verification_v6.json",
+      "sha256": "386cc1456d139d286e166ea96f2c6c445f6e9c8a513fa481fb95d617a0c9032a"
     },
     {
       "bytes": 310,
@@ -608,9 +613,9 @@
       "sha256": "85f3fab56edc08cbe0997beea0d3892164e532161489dc2e21f208881a106ce3"
     },
     {
-      "bytes": 14375,
+      "bytes": 17377,
       "path": "src/hil_study/apply_zenodo_doi.py",
-      "sha256": "9161fc3ac4731011167a2b4a26b8fc4f6e119367e2e1c542e6ffa6e7898e2c1a"
+      "sha256": "ff6559b29200dc647b6f22515b349ae02bf02db1740daf57568d487e34858686"
     },
     {
       "bytes": 9137,
@@ -732,9 +737,9 @@
   "schema": "claimgate_hil_zenodo_dryrun_inventory_v6",
   "staged_metadata_files": {
     "ro_crate_metadata": "release_v6/ro-crate-metadata.json",
-    "ro_crate_sha256": "4b29dab2159ce7ad8a85669f4d63b9e3d1807b31d0ef5be10866aed083c02ddd",
+    "ro_crate_sha256": "3875204d0734d0cc6cbe23796a800f146db89e7899c75c87ee6fd93bcf221d10",
     "sha256sums": "release_v6/SHA256SUMS",
-    "sha256sums_sha256": "59632725c34bc6e7a60c9734b6bb65a2c76fe8c6cb394c2aed650c646bfd8691"
+    "sha256sums_sha256": "ede5ad9a838f3e3c0793b44e814a54df6fbfb19b6c33b069367a0f95bcf48cc7"
   },
   "step_counts": {
     "archived_frozen_ib_cohort_steps": 43200,
@@ -746,7 +751,7 @@
     "unframed_baseline_live_01_steps": 25920
   },
   "synthetic_errors": [],
-  "total_bytes": 43678124,
-  "total_mib": 41.655,
+  "total_bytes": 43708698,
+  "total_mib": 41.684,
   "uploaded": false
 }

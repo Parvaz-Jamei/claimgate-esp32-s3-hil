@@ -3,7 +3,7 @@
 Standalone reproducibility repository, Arduino firmware, fault-injection suites, and verification scripts for a non-clinical ESP32-S3 bare-wire PWM hardware-in-the-loop (HIL) benchmark targeting [`codontrace-genesis`](https://github.com/Parvaz-Jamei/codontrace-genesis) and [`CodonTraceSwarm`](https://github.com/Parvaz-Jamei/CodonTraceSwarm).
 
 - **Author / Contact:** Parvaz Jamei (`parvaz.nic@gmail.com`)
-- **Zenodo DOI:** `[DOI_PENDING]`
+- **Zenodo DOI:** `https://doi.org/10.5281/zenodo.25585554`
 - **License:** `MIT` (see [LICENSE](LICENSE))
 - **Scope:** Non-clinical bench-level HIL benchmark only. Not a medical device, SaMD, SiMD, IVD, or clinical study.
 

@@ -102,11 +102,11 @@ def _patch_text(text: str, doi: str, github_url: str, new_digest: str) -> tuple[
         ),
         (
             "advance ClaimGate from Grade&nbsp;4 to Grade&nbsp;5",
-            f"archived ClaimGate at Grade&nbsp;5 ({doi_url})",
+            f"archive ClaimGate at Grade&nbsp;5 ({doi_url})",
         ),
         (
             "advance ClaimGate from Grade~4 to Grade~5",
-            f"archived ClaimGate at Grade~5 ({doi_url})",
+            f"archive ClaimGate at Grade~5 ({doi_url})",
         ),
         (
             'ClaimGate accordingly reports Grade&nbsp;4 (<code>missing_for_next = ["archived_artifact_or_doi"]</code>).',

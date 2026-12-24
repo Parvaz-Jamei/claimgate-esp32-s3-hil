@@ -9,12 +9,13 @@ authors:
 version: 0.1.0
 date-released: 2026-12-23
 license: MIT
+doi: "10.5281/zenodo.25585554"
 repository-code: "https://github.com/Parvaz-Jamei/claimgate-esp32-s3-hil"
 abstract: >-
   Reproducibility code, ESP32-S3 Arduino firmware (bare jumper GPIO21 to GPIO1;
   no internal DAC, no RC filter, no Wi-Fi), fault-injection suites, and
   analysis scripts for a non-clinical ClaimGate hardware-in-the-loop benchmark
-  integrating codontrace-genesis and CodonTraceSwarm 0.13.0. Zenodo DOI pending.
+  integrating codontrace-genesis and CodonTraceSwarm 0.13.0. Archived at https://doi.org/10.5281/zenodo.25585554.
 keywords:
   - claimgate
   - esp32-s3
