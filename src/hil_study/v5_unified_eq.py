@@ -448,7 +448,7 @@ def _box(ax: plt.Axes, x: float, y: float, w: float, h: float, title: str, body:
     ax.text(x + w / 2, y + (h - 0.052) / 2 + 0.004, body, ha="center", va="center", fontsize=body_fs, color="#334155", linespacing=1.34, zorder=4)
 
 
-def _make_fig0_v5(out_path: Path) -> Path:
+def _make_fig0_v5(out_path: Path, *, doi_archived: bool = False) -> Path:
     fig, ax = plt.subplots(figsize=(12.6, 5.5))
     fig.patch.set_facecolor("white")
     ax.set_facecolor("white")
@@ -474,8 +474,9 @@ def _make_fig0_v5(out_path: Path) -> Path:
     _box(ax, 0.228, 0.40, 0.162, 0.162, "HashChainedJournal",
          "Append-only WAL\nSHA-256 tip chain\nfsync replay check",
          fc="#EEF8F4", ec=COL_GREEN)
+    zenodo_tag = "Zenodo DOI" if doi_archived else "Zenodo draft"
     _box(ax, 0.04, 0.175, 0.35, 0.17, "ClaimGate v2 Auditor & Provenance Export",
-         "Paired sign-flip (exact MITM / MC) + BCa CI + Holm\n16 baseline + 5 extra [E] checks  |  PIRT / risk bar\nRO-Crate 1.1 JSON-LD  +  SHA256SUMS  +  Zenodo draft",
+         f"Paired sign-flip (exact MITM / MC) + BCa CI + Holm\n16 baseline + 5 extra [E] checks  |  PIRT / risk bar\nRO-Crate 1.1 JSON-LD  +  SHA256SUMS  +  {zenodo_tag}",
          fc="white", ec=COL_BLUE)
     ax.add_patch(FancyArrowPatch((0.215, 0.61), (0.215, 0.35), arrowstyle="-|>", mutation_scale=11, lw=1.1, color=COL_GREY, linestyle="--", zorder=2))
     ax.add_patch(FancyArrowPatch((0.121, 0.395), (0.121, 0.35), arrowstyle="-|>", mutation_scale=11, lw=1.2, color=COL_GREEN, zorder=4))
@@ -524,7 +525,8 @@ def _make_fig0_v5(out_path: Path) -> Path:
     ax.text(0.50, 0.348, "u_eff, duty_cap, edges,\nperiod_us, fault_flag,\nguard_fault, latency_us", ha="center", va="top", fontsize=5.8, fontweight="bold", color="#8B3A62", linespacing=1.22)
 
     ax.add_patch(FancyBboxPatch((0.02, 0.032), 0.96, 0.068, boxstyle="round,pad=0.005,rounding_size=0.012", facecolor="#F8FAFC", edgecolor="#CBD5E1", linewidth=1.0, zorder=2))
-    ax.text(0.50, 0.066, "Untouched Octal PSRAM pins: GPIO35, GPIO36, GPIO37  |  No internal DAC  |  No RC filter  |  No analogRead()  |  No Wi-Fi / MQTT  |  ClaimGate Grade capped at 4 until DOI archived",
+    grade_footer = "ClaimGate Grade 5 (Zenodo DOI archived)" if doi_archived else "ClaimGate Grade capped at 4 until DOI archived"
+    ax.text(0.50, 0.066, f"Untouched Octal PSRAM pins: GPIO35, GPIO36, GPIO37  |  No internal DAC  |  No RC filter  |  No analogRead()  |  No Wi-Fi / MQTT  |  {grade_footer}",
             ha="center", va="center", fontsize=6.4, color="#334155", fontweight="bold")
 
     out_path.parent.mkdir(parents=True, exist_ok=True)

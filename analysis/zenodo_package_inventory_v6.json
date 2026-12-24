@@ -548,9 +548,9 @@
       "sha256": "fd22561581ba1613c0a95e8aa6592718074f5d8dfccb4e4d9d48ea85cf01db34"
     },
     {
-      "bytes": 444581,
+      "bytes": 443515,
       "path": "figures_v6/fig0_system_architecture.png",
-      "sha256": "106992144c6149b27e8df272e6bd13eeaaa03a2fb38a9287e3379389ceda5eba"
+      "sha256": "6f03bc0b3789a8057a25158c14abd18bb3aadcf3c9d6496c3418f76038312a2a"
     },
     {
       "bytes": 725237,
@@ -698,9 +698,9 @@
       "sha256": "5362e0ee31163e328d5638181ef32e7fb1f7edf24f39e7ccdc6a79263eceb6ab"
     },
     {
-      "bytes": 52513,
+      "bytes": 52711,
       "path": "src/hil_study/v5_unified_eq.py",
-      "sha256": "6836b5a832b26516d50760edf647d66d5668ae3b3a208cee60cc5a311c7bd659"
+      "sha256": "6e1bf14c07ff3f9c43cf16e826c0d9e462435610b221c82e953c4c9ae5c156b3"
     },
     {
       "bytes": 365,
@@ -737,9 +737,9 @@
   "schema": "claimgate_hil_zenodo_dryrun_inventory_v6",
   "staged_metadata_files": {
     "ro_crate_metadata": "release_v6/ro-crate-metadata.json",
-    "ro_crate_sha256": "3875204d0734d0cc6cbe23796a800f146db89e7899c75c87ee6fd93bcf221d10",
+    "ro_crate_sha256": "e438afcfcdc3055ab5f4ff45718655ad24457576856ddcd045801c58bcbf2c9c",
     "sha256sums": "release_v6/SHA256SUMS",
-    "sha256sums_sha256": "ede5ad9a838f3e3c0793b44e814a54df6fbfb19b6c33b069367a0f95bcf48cc7"
+    "sha256sums_sha256": "6d1b606aae8e73fc7b731d8058f7d44bf073be4fd25cd90d915eed3c088e5b14"
   },
   "step_counts": {
     "archived_frozen_ib_cohort_steps": 43200,
@@ -751,7 +751,7 @@
     "unframed_baseline_live_01_steps": 25920
   },
   "synthetic_errors": [],
-  "total_bytes": 43708698,
-  "total_mib": 41.684,
+  "total_bytes": 43707830,
+  "total_mib": 41.683,
   "uploaded": false
 }
