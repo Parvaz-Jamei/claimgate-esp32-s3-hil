@@ -41,6 +41,6 @@ def ensure_codontrace_importable() -> tuple[str, str]:
                     break
         else:
             version = importlib.metadata.version("codontrace")
-    except Exception:
+    except (OSError, importlib.metadata.PackageNotFoundError, IndexError, ValueError):
         version = getattr(codontrace, "__version__", "unknown")
     return version, mod_path

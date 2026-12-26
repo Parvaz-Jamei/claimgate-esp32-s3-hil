@@ -13,6 +13,7 @@ from __future__ import annotations
 import math
 
 import pytest
+
 from hil_study.hovorka import (
     CALIBRATION_SEEDS,
     DEFAULT_STEP_MINUTES,
@@ -199,3 +200,57 @@ def test_pd_iob_observer_prevents_severe_stacking_hypo_on_calibration_seeds() ->
     u2_fn, iob2_fn = pd_iob_control(165.0, 140.0, [u1], 8.0, config=iob_cfg)
     assert u2_fn == pytest.approx(u2_ctrl, abs=1e-12)
     assert iob2_fn == pytest.approx(iob2_ctrl, abs=1e-12)
+
+
+def test_iso_dose_arm3_and_stuck_high_iob_firmware_parity() -> None:
+    """Verify arm_code=3 iso_dose replay and delivered-insulin IOB parity with firmware v2.
+
+    Matches update_iob_delivered(u_eff) in firmware/esp32s3_hil_v2/esp32s3_hil_v2.ino:
+      excess = max(0, u_delivered - u_basal)
+      s1_ss = excess * tau
+      s1_next = s1_ss + (s1_prev - s1_ss) * exp(-dt / tau)
+      s2_next = s1_ss + (s2_prev - s1_ss + (s1_prev - s1_ss) * (dt / tau)) * exp(-dt / tau)
+    Under a stuck-high actuator fault (u_eff = 120 mU/min, u_basal = 8 mU/min), feeding
+    u_delivered rather than u_cmd tracks ~2198.7 mU after 4 steps (20 min) instead of 0 mU.
+    """
+    cfg = PDIOBConfig()
+    ctrl_iso = PDIOBController(u_basal_mu_min=8.0, config=cfg)
+    with pytest.raises(ValueError, match="iso_u_mu_min"):
+        ctrl_iso.compute(110.0, arm_code=3)
+    with pytest.raises(ValueError, match="iso_u_mu_min"):
+        ctrl_iso.compute(110.0, arm_code=3, iso_u_mu_min=-1.0)
+    u_iso, iob_iso0 = ctrl_iso.step(125.0, arm_code=3, iso_u_mu_min=22.5)
+    assert u_iso == pytest.approx(22.5, abs=1e-12)
+    assert iob_iso0 == pytest.approx(0.0, abs=1e-12)
+    assert ctrl_iso.has_prev is True and ctrl_iso.prev_g == pytest.approx(125.0)
+    # Clamps above u_max_mu_min cleanly, and stateless helper supports arm_code=3.
+    u_iso_hi, _ = pd_iob_control(125.0, None, [], 8.0, config=cfg, arm_code=3, iso_u_mu_min=250.0)
+    assert u_iso_hi == pytest.approx(cfg.u_max_mu_min, abs=1e-12)
+
+    # Exact firmware ZOH parity under stuck-high (u_delivered = 120.0, u_cmd <= 8.0).
+    u_b = 8.0
+    dt = cfg.dt_step_min
+    tau = cfg.iob_tau_min
+    ctrl_del = PDIOBController(u_basal_mu_min=u_b, config=cfg)
+    ctrl_cmd = PDIOBController(u_basal_mu_min=u_b, config=cfg)
+    fw_s1 = 0.0
+    fw_s2 = 0.0
+    e = math.exp(-dt / tau)
+
+    for _ in range(4):
+        u_cmd_d, _ = ctrl_del.step(110.0, arm_code=1, u_delivered_mu_min=120.0)
+        u_cmd_c, _ = ctrl_cmd.step(110.0, arm_code=1)
+        assert u_cmd_d <= u_b and u_cmd_c <= u_b
+        excess = max(0.0, 120.0 - u_b)
+        s1_ss = excess * tau
+        s1_prev, s2_prev = fw_s1, fw_s2
+        fw_s1 = max(0.0, s1_ss + (s1_prev - s1_ss) * e)
+        fw_s2 = max(0.0, s1_ss + (s2_prev - s1_ss + (s1_prev - s1_ss) * (dt / tau)) * e)
+        assert ctrl_del.s1_hat_mu == pytest.approx(fw_s1, abs=1e-12)
+        assert ctrl_del.s2_hat_mu == pytest.approx(fw_s2, abs=1e-12)
+        assert ctrl_del.iob_mu == pytest.approx(fw_s1 + fw_s2, abs=1e-12)
+
+    assert ctrl_del.iob_mu == pytest.approx(2198.70, abs=0.05)
+    assert ctrl_cmd.iob_mu == pytest.approx(0.0, abs=1e-12)
+    with pytest.raises(ValueError, match="u_delivered_mu_min"):
+        ctrl_del.step(110.0, arm_code=1, u_delivered_mu_min=-0.5)

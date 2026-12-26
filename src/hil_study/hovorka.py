@@ -513,16 +513,30 @@ class PDIOBController:
         self.s1_hat_mu = max(0.0, s1_next)
         self.s2_hat_mu = max(0.0, s2_next)
 
-    def compute(self, g_mg_dl: float, *, arm_code: int = 1) -> tuple[float, float]:
+    def compute(
+        self,
+        g_mg_dl: float,
+        *,
+        arm_code: int = 1,
+        iso_u_mu_min: float | None = None,
+    ) -> tuple[float, float]:
         """Compute ``(u_cmd_mu_min, iob_mu_before_step)`` from observed glucose."""
-        if arm_code not in (0, 1, 2):
-            raise ValueError(f"arm_code must be 0, 1, or 2; got {arm_code}")
+        if arm_code not in (0, 1, 2, 3):
+            raise ValueError(f"arm_code must be 0, 1, 2, or 3; got {arm_code}")
         g = float(g_mg_dl)
         if not math.isfinite(g):
             raise ValueError("glucose must be finite")
         iob_before = self.iob_mu
         if arm_code == 0:
             u_cmd = self.u_basal_mu_min
+        elif arm_code == 3:
+            # Hardware iso_dose replay arm matching firmware/esp32s3_hil_v2/esp32s3_hil_v2.ino.
+            if iso_u_mu_min is None:
+                raise ValueError("iso_u_mu_min is required when arm_code == 3")
+            iso_u = float(iso_u_mu_min)
+            if not math.isfinite(iso_u) or iso_u < 0.0:
+                raise ValueError(f"iso_u_mu_min must be finite and >= 0; got {iso_u_mu_min!r}")
+            u_cmd = min(iso_u, self.config.u_max_mu_min)
         else:
             cfg = self.config
             err = g - cfg.g_target_mg_dl
@@ -538,10 +552,25 @@ class PDIOBController:
         self.has_prev = True
         return u_cmd, iob_before
 
-    def step(self, g_mg_dl: float, *, arm_code: int = 1) -> tuple[float, float]:
-        """Compute command and advance IOB assuming commanded insulin is delivered."""
-        u_cmd, iob_before = self.compute(g_mg_dl, arm_code=arm_code)
-        self.update_delivered(u_cmd)
+    def step(
+        self,
+        g_mg_dl: float,
+        *,
+        arm_code: int = 1,
+        iso_u_mu_min: float | None = None,
+        u_delivered_mu_min: float | None = None,
+    ) -> tuple[float, float]:
+        """Compute command and advance IOB using delivered insulin (defaults to ``u_cmd``)."""
+        u_cmd, iob_before = self.compute(g_mg_dl, arm_code=arm_code, iso_u_mu_min=iso_u_mu_min)
+        if u_delivered_mu_min is None:
+            u_del = u_cmd
+        else:
+            u_del = float(u_delivered_mu_min)
+            if not math.isfinite(u_del) or u_del < 0.0:
+                raise ValueError(
+                    f"u_delivered_mu_min must be finite and >= 0; got {u_delivered_mu_min!r}"
+                )
+        self.update_delivered(u_del)
         return u_cmd, iob_before
 
 
@@ -552,6 +581,8 @@ def pd_iob_control(
     u_basal_mu_min: float,
     *,
     config: PDIOBConfig | None = None,
+    arm_code: int = 1,
+    iso_u_mu_min: float | None = None,
 ) -> tuple[float, float]:
     """Stateless functional PD+IOB law driven strictly by observed glucose and ``u_hist``.
 
@@ -564,7 +595,7 @@ def pd_iob_control(
     if prev_g_mg_dl is not None:
         ctrl.prev_g = float(prev_g_mg_dl)
         ctrl.has_prev = True
-    return ctrl.compute(g_mg_dl, arm_code=1)
+    return ctrl.compute(g_mg_dl, arm_code=arm_code, iso_u_mu_min=iso_u_mu_min)
 
 
 def compute_glycemic_metrics_v2(

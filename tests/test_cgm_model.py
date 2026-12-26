@@ -5,7 +5,7 @@ Continuous glucose monitors sample interstitial fluid rather than arterial plasm
 introducing physiological transport lag (5-15 min), temporally correlated AR(1)
 sensor noise and drift (Breton & Kovatchev, 2008; Facchinetti et al., 2014),
 telemetry dropouts, and pressure-induced sensor attenuation (PISA) compression lows
-(Baysal et al., 2014, J. Diabetes Sci. Technol. 8(6):1090-1097, PMID 25316716).
+(Baysal et al., 2014, J. Diabetes Sci. Technol. 8(6):1091-1096, PMID 25316716).
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ import itertools
 import math
 
 import pytest
+
 from hil_study.cgm_model import (
     LAG_SENSITIVITY_GRID_MIN,
     CGMConfig,
@@ -83,7 +84,7 @@ def test_dropout_returns_none_and_holds_last_valid_value() -> None:
 def test_pisa_compression_low_matches_rapid_drop_and_recovery() -> None:
     """Verify PISA compression attenuation drops sharply and recovers while G_true stays flat.
 
-    Modeled per Baysal et al. (2014, J. Diabetes Sci. Technol. 8(6):1090-1097, PMID 25316716):
+    Modeled per Baysal et al. (2014, J. Diabetes Sci. Technol. 8(6):1091-1096, PMID 25316716):
     true plasma glucose remains euglycemic while CGM exhibits a sharp temporary dip.
     """
     event = PisaEvent(start_step=10, duration_steps=6, depth_mg_dl=50.0, onset_tau_steps=0.8, recovery_tau_steps=1.5)
@@ -98,3 +99,20 @@ def test_pisa_compression_low_matches_rapid_drop_and_recovery() -> None:
     assert samples[15].g_cgm_mg_dl is not None and samples[15].g_cgm_mg_dl < 65.0
     # Smooth recovery back toward 110 mg/dL after pressure release.
     assert samples[29].g_cgm_mg_dl is not None and samples[29].g_cgm_mg_dl > 109.0
+
+
+def test_step0_dropout_does_not_leak_true_glucose() -> None:
+    """Verify step-0 dropout with no initial CGM value emits None instead of raw g_ig/g_true."""
+    cfg = CGMConfig(
+        tau_ig_min=10.0,
+        ar1_phi=0.0,
+        noise_sigma_mg_dl=0.0,
+        dropout_windows=(DropoutWindow(start_step=0, end_step=2),),
+    )
+    sensor = CGMSensorModel(config=cfg, seed=5)
+    s0 = sensor.observe(142.0, step=0)
+    s1 = sensor.observe(150.0, step=1)
+    s2 = sensor.observe(155.0, step=2)
+    assert s0.dropped is True and s0.g_cgm_mg_dl is None and s0.g_held_mg_dl is None
+    assert s1.dropped is True and s1.g_cgm_mg_dl is None and s1.g_held_mg_dl is None
+    assert s2.dropped is False and s2.g_cgm_mg_dl is not None and s2.g_held_mg_dl == s2.g_cgm_mg_dl

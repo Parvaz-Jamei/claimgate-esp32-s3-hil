@@ -9,7 +9,7 @@ Models physiological and sensor-artifact differences between true plasma glucose
 3. Signal dropouts returning ``None`` with an explicit zero-order-hold helper.
 4. Pressure-induced sensor attenuation (PISA) compression-low events modeled as
    rapid downward attenuation followed by exponential recovery (Baysal et al., 2014,
-   J. Diabetes Sci. Technol. 8(6):1090-1097, PMID 25316716,
+   J. Diabetes Sci. Technol. 8(6):1091-1096, PMID 25316716,
    DOI 10.1177/1932296814553267).
 
 Strict evaluation rule: controllers see ``G_cgm`` (or held fallback on dropout),
@@ -25,7 +25,7 @@ References:
 - Baysal, N., Cameron, F., Buckingham, B. A., Wilson, D. M., Chase, H. P., Maahs,
   D. M., & Bequette, B. W. (2014). A novel method to detect pressure-induced sensor
   attenuations (PISA) in an artificial pancreas. J. Diabetes Sci. Technol., 8(6),
-  1090-1097. PMID: 25316716. DOI: 10.1177/1932296814553267.
+  1091-1096. PMID: 25316716. DOI: 10.1177/1932296814553267.
 """
 
 from __future__ import annotations
@@ -118,7 +118,7 @@ class CGMSample:
     g_true_mg_dl: float
     g_ig_mg_dl: float
     g_cgm_mg_dl: float | None
-    g_held_mg_dl: float
+    g_held_mg_dl: float | None
     dropped: bool
     pisa_attenuation_mg_dl: float
     noise_mg_dl: float
@@ -173,7 +173,8 @@ class CGMSensorModel:
 
         if dropped:
             g_cgm: float | None = None
-            held = self._last_valid if self._last_valid is not None else self._g_ig
+            # Fail closed on step-0 dropout with no prior valid reading: never leak raw g_ig/g_true.
+            held: float | None = self._last_valid
         else:
             raw = self._g_ig + self._ar_state + drift - pisa_drop
             if cfg.clamp_output:
@@ -207,7 +208,9 @@ def apply_cgm_to_trace(
     return [sensor.observe(g, step=k) for k, g in enumerate(g_true_trace)]
 
 
-def split_cgm_and_true(samples: Sequence[CGMSample]) -> tuple[list[float], list[float | None], list[float]]:
+def split_cgm_and_true(
+    samples: Sequence[CGMSample],
+) -> tuple[list[float], list[float | None], list[float | None]]:
     """Return ``(g_true, g_cgm_with_none, g_controller_held)`` preserving evaluation separation."""
     return (
         [s.g_true_mg_dl for s in samples],

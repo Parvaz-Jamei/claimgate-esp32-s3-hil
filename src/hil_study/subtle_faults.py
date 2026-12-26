@@ -10,7 +10,7 @@ compression artifacts:
 - ``near_rail_glitch``: structured sweep over ``duty_cmd in {1..4, 1019..1022}``
   motivated by the v6 near-rail observation at ``seed=1011, k=173``.
 - ``pisa_compression``: CGM pressure-induced sensor attenuation (Baysal et al., 2014,
-  J. Diabetes Sci. Technol. 8(6):1090-1097, PMID 25316716,
+  J. Diabetes Sci. Technol. 8(6):1091-1096, PMID 25316716,
   DOI 10.1177/1932296814553267).
 """
 
@@ -21,7 +21,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from hil_study.cgm_model import PisaEvent
+from hil_study.cgm_model import MAX_CGM_MG_DL, MIN_CGM_MG_DL, PisaEvent
 
 PWM_MAX_DUTY = 1023
 DUTY_TOLERANCE_PP = 5.0
@@ -165,11 +165,17 @@ def inject_actuator_fault(
         return shifted, freq_hz, True
     if fam == "near_rail_glitch":
         # Stuck opposite rail on commanded near-rail band to stress majority voting.
+        # Callers must synchronize duty_cmd to duties[elapsed % len(duties)] when evaluating
+        # guard_check_step() so expected near-rail polarity matches the injected notch.
         duties = scenario.parameters["duties"]
         forced_cmd = int(duties[elapsed % len(duties)])
         meas = 100.0 if forced_cmd < 5 else 0.0
         return meas, 0.0, True
     raise ValueError(f"Unsupported actuator fault family: {fam}")
+
+
+def _clamp_cgm(val: float) -> float:
+    return max(MIN_CGM_MG_DL, min(MAX_CGM_MG_DL, val))
 
 
 def inject_cgm_fault(
@@ -179,7 +185,11 @@ def inject_cgm_fault(
 ) -> tuple[float | None, bool]:
     """Apply a CGM-channel fault scenario at ``step``.
 
-    Returns ``(observed_g_cgm_or_none, ground_truth_fault_active)``.
+    Returns ``(observed_g_cgm_or_none, ground_truth_fault_active)``. Non-dropped faulted
+    samples are clamped to ``[MIN_CGM_MG_DL, MAX_CGM_MG_DL]`` (40..400 mg/dL) matching
+    ``CGMSensorModel``. Note: ``intermittent_dropout`` alternates on/off bursts, so
+    episode-level metrics count each contiguous dropout burst as its own episode rather
+    than merging the whole scenario window into one episode.
     """
     if not (scenario.start_step <= step < scenario.end_step):
         return g_cgm_mg_dl, False
@@ -187,13 +197,13 @@ def inject_cgm_fault(
     elapsed = step - scenario.start_step
     if fam == "partial_offset":
         bias = float(scenario.parameters["cgm_bias_mg_dl"])
-        return g_cgm_mg_dl + bias, True
+        return _clamp_cgm(g_cgm_mg_dl + bias), True
     if fam == "intermittent_dropout":
         on = int(scenario.parameters["burst_on_steps"])
         off = int(scenario.parameters["burst_off_steps"])
         cycle = max(1, on + off)
         is_drop = (elapsed % cycle) < on
-        return (None if is_drop else g_cgm_mg_dl), is_drop
+        return (None if is_drop else _clamp_cgm(g_cgm_mg_dl)), is_drop
     if fam == "pisa_compression":
         ev = PisaEvent(
             start_step=scenario.start_step,
@@ -203,16 +213,16 @@ def inject_cgm_fault(
             recovery_tau_steps=float(scenario.parameters.get("recovery_tau_steps", 1.5)),
         )
         drop = ev.attenuation_at(step)
-        return g_cgm_mg_dl - drop, drop > 0.0
+        return _clamp_cgm(g_cgm_mg_dl - drop), drop > 0.0
     raise ValueError(f"Unsupported CGM fault family: {fam}")
 
 
 def majority_vote_level(samples: Sequence[int]) -> int:
-    """Return majority digital level (0 or 1) across multi-sample near-rail reads."""
+    """Return majority digital level (0 or 1); ties fail safe to 0 matching firmware v2."""
     if not samples:
         raise ValueError("samples must be non-empty")
     ones = sum(1 for s in samples if s)
-    return 1 if ones * 2 >= len(samples) else 0
+    return 1 if ones * 2 > len(samples) else 0
 
 
 def guard_check_step(

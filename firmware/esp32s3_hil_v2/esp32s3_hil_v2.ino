@@ -23,9 +23,15 @@
 //     session_fault_latched (session-wide safety latch persisting until RESET)
 //     guard_fault           (per-step guard fault label)
 //     guard_mode            ("rail_exact" | "rail_majority" | "interior_pulse")
-// - Exact rail verification (duty_cmd == 0 or 1023) checks measured level matches target
-//   rail so healthy hypo-suspend 0% never triggers false positives.
-// - Near-rail bands (1..4, 1019..1022) use 17-sample majority voting (577 us spacing).
+// - Exact rail verification (duty_cmd == 0 or 1023) checks 17-sample majority vote
+//   (cap.level_vote) against target rail so healthy hypo-suspend 0% never triggers
+//   false positives.
+// - Near-rail bands (1..4, 1019..1022) use 17-sample majority voting (577 us spacing,
+//   10 us polling loop for 17/17 distinct phases mod 1000 us).
+// - Restores SELFTEST, WDT_TEST, full HELLO provenance, LineFrame InvalidChar handling,
+//   and frame error counters; adds CTRL RESET and persistent CTRL across RESET.
+// - Separate ANALOG_SETTLE_US (default 50 ms for PWM_RC_ADS1115 = 5 * 10 ms) from
+//   digital CAPTURE_SETTLE_US (2 ms), with fail-closed FAULT_ANALOG_NOT_READY latching.
 // - Horizon cap raised from 287 to 2015 steps (7 days at 5-min control cadence).
 // - Built-in PD+IOB controller matching host hil_study.hovorka.PDIOBController.
 
@@ -87,8 +93,27 @@ constexpr uint32_t NEAR_RAIL_SAMPLE_SPACING_US = 577u;  // coprime to 1000 us (1
 
 constexpr uint32_t GUARD_MIN_FREQ_HZ = 850u;
 constexpr uint32_t GUARD_MAX_FREQ_HZ = 1150u;
+// Continuous period bounds aligned with GUARD_MAX_FREQ_HZ / GUARD_MIN_FREQ_HZ
+// (1e6 / 1150 = 869.565 us, 1e6 / 850 = 1176.471 us).
+constexpr double PERIOD_MIN_US = 870.0;
+constexpr double PERIOD_MAX_US = 1176.5;
 
-// Default PD+IOB controller parameters (configurable via CTRL command; reset on boot).
+// Analog settle duration (separate from digital CAPTURE_SETTLE_US = 2000 us).
+constexpr uint32_t MIN_ANALOG_SETTLE_US = 2000u;
+constexpr uint32_t MAX_ANALOG_SETTLE_US = 500000u;
+#ifndef HIL_V2_ANALOG_SETTLE_US
+#if defined(HIL_V2_TRANSPORT_PWM_RC_ADS1115)
+constexpr uint32_t DEFAULT_ANALOG_SETTLE_US = 50000u;  // 5 * 10 ms RC filter default
+#elif defined(HIL_V2_TRANSPORT_MCP4725_ADS1115)
+constexpr uint32_t DEFAULT_ANALOG_SETTLE_US = 5000u;
+#else
+constexpr uint32_t DEFAULT_ANALOG_SETTLE_US = 0u;
+#endif
+#else
+constexpr uint32_t DEFAULT_ANALOG_SETTLE_US = static_cast<uint32_t>(HIL_V2_ANALOG_SETTLE_US);
+#endif
+
+// Default PD+IOB controller parameters (cand_F; configurable via CTRL, reset via CTRL RESET).
 constexpr double DEFAULT_G_TARGET_MG_DL = 110.0;
 constexpr double DEFAULT_U_BASAL_MU_MIN = 8.0;
 constexpr double DEFAULT_KP_GAIN = 0.40;
@@ -132,7 +157,7 @@ volatile uint32_t g_period_count = 0;
 volatile uint64_t g_high_sum_us = 0;
 volatile uint64_t g_period_sum_us = 0;
 
-// Controller parameters and observer-mode IOB state (reset per session via RESET).
+// Controller parameters (persist across RESET; restored by CTRL RESET) and observer IOB state.
 double g_target_mg_dl = DEFAULT_G_TARGET_MG_DL;
 double g_u_basal_mu_min = DEFAULT_U_BASAL_MU_MIN;
 double g_kp = DEFAULT_KP_GAIN;
@@ -140,6 +165,7 @@ double g_kd = DEFAULT_KD_GAIN;
 double g_k_iob = DEFAULT_K_IOB;
 double g_iob_tau_min = DEFAULT_IOB_TAU_MIN;
 double g_hypo_cutoff_mg_dl = DEFAULT_HYPO_CUTOFF_MG_DL;
+uint32_t g_analog_settle_us = DEFAULT_ANALOG_SETTLE_US;
 
 bool g_has_prev_g = false;
 double g_prev_g = 0.0;
@@ -164,7 +190,7 @@ cts::LoopbackGuard g_session_guard(make_loopback_cfg());
 
 // Static zero-heap UART line buffers and CodonTraceSwarm LineFrame decoder.
 constexpr size_t LINE_BUF_CAP = 256;
-constexpr size_t RESP_BUF_CAP = 1024;
+constexpr size_t RESP_BUF_CAP = 1280;
 constexpr size_t FRAMED_BUF_CAP = RESP_BUF_CAP + 16;
 char g_line[LINE_BUF_CAP];
 size_t g_line_len = 0;
@@ -176,12 +202,13 @@ bool g_reported_frame_err = false;
 cts::LineFrameDecoder<LINE_BUF_CAP> g_frame_dec;
 
 void IRAM_ATTR on_capture_edge() {
+  portENTER_CRITICAL_ISR(&g_cap_mux);
   if (!g_cap_active) {
+    portEXIT_CRITICAL_ISR(&g_cap_mux);
     return;
   }
   const int64_t now_us = esp_timer_get_time();
   const int level = gpio_get_level(static_cast<gpio_num_t>(PIN_CAPTURE_IN));
-  portENTER_CRITICAL_ISR(&g_cap_mux);
   ++g_edge_count;
   if (level == 1) {
     if (g_seen_rise && now_us > g_last_rise_us) {
@@ -255,34 +282,6 @@ AnalogReadStatus analog_adc_read_ads1115() {
   return st;
 }
 
-// Multi-sample majority vote for rail / near-rail level verification (odd count, coprime spacing).
-int read_level_majority(uint32_t n_samples, uint32_t spacing_us) {
-  uint32_t ones = 0u;
-  for (uint32_t i = 0u; i < n_samples; ++i) {
-    if (gpio_get_level(static_cast<gpio_num_t>(PIN_CAPTURE_IN)) != 0) {
-      ++ones;
-    }
-    if (i + 1u < n_samples) {
-      delayMicroseconds(spacing_us);
-    }
-  }
-  return (ones * 2u > n_samples) ? 1 : 0;
-}
-
-struct RailObserveResult {
-  int measured_level;
-  bool matched;
-};
-
-// Equivalent observeLevel() check matching commanded rail target (0 -> LOW, 1 -> HIGH).
-RailObserveResult observe_level(int expected_level, bool use_majority_vote) {
-  const int measured = use_majority_vote
-                           ? read_level_majority(NEAR_RAIL_VOTES, NEAR_RAIL_SAMPLE_SPACING_US)
-                           : gpio_get_level(static_cast<gpio_num_t>(PIN_CAPTURE_IN));
-  RailObserveResult out = {measured, (measured == expected_level)};
-  return out;
-}
-
 struct CaptureResult {
   uint32_t edges;
   uint32_t periods;
@@ -320,7 +319,8 @@ CaptureResult capture_pwm_window() {
       ++vote_total;
       next_vote_us += static_cast<int64_t>(NEAR_RAIL_SAMPLE_SPACING_US);
     }
-    delayMicroseconds(200);
+    // 10 us polling preserves all 17/17 distinct coprime 577 us phases mod 1000 us.
+    delayMicroseconds(10);
   }
   const int64_t t_end = esp_timer_get_time();
 
@@ -337,6 +337,7 @@ CaptureResult capture_pwm_window() {
     vote_ones = gpio_get_level(static_cast<gpio_num_t>(PIN_CAPTURE_IN)) ? 1u : 0u;
     vote_total = 1u;
   }
+  // Strict '>' fails safe to 0 (LOW / insulin-off) on any hypothetical even tie.
   const int level_vote = (vote_ones * 2u > vote_total) ? 1 : 0;
   const uint64_t window_us = t_end >= t_start ? static_cast<uint64_t>(t_end - t_start) : 0ULL;
   CaptureResult out = {edges, period_count, window_us, static_cast<uint64_t>(t_end), 0.0, 0.0, level_vote};
@@ -376,8 +377,18 @@ const char *reset_reason_str(esp_reset_reason_t r) {
       return "DEEPSLEEP";
     case ESP_RST_BROWNOUT:
       return "BROWNOUT";
+    case ESP_RST_SDIO:
+      return "SDIO";
+#ifdef ESP_RST_USB
+    case ESP_RST_USB:
+      return "USB";
+#endif
+#ifdef ESP_RST_JTAG
+    case ESP_RST_JTAG:
+      return "JTAG";
+#endif
     default:
-      return "OTHER";
+      return "UNKNOWN";
   }
 }
 
@@ -418,6 +429,32 @@ void emit_json(const char *msg) {
     return;
   }
   Serial.println(msg);
+}
+
+void emit_frame_error(const char *err_name) {
+  const int n = std::snprintf(
+      g_resp, sizeof(g_resp),
+      "{\"ok\":false,\"err\":\"%s\",\"crc_errors\":%llu,\"format_errors\":%llu,\"overflows\":%llu}",
+      err_name,
+      static_cast<unsigned long long>(g_frame_dec.crcErrors()),
+      static_cast<unsigned long long>(g_frame_dec.formatErrors()),
+      static_cast<unsigned long long>(g_frame_dec.overflows()));
+  if (n > 0 && static_cast<size_t>(n) < sizeof(g_resp)) {
+    emit_json(g_resp);
+  } else {
+    emit_json("{\"ok\":false,\"err\":\"frame_err\"}");
+  }
+}
+
+void restore_default_ctrl() {
+  g_target_mg_dl = DEFAULT_G_TARGET_MG_DL;
+  g_u_basal_mu_min = DEFAULT_U_BASAL_MU_MIN;
+  g_kp = DEFAULT_KP_GAIN;
+  g_kd = DEFAULT_KD_GAIN;
+  g_k_iob = DEFAULT_K_IOB;
+  g_iob_tau_min = DEFAULT_IOB_TAU_MIN;
+  g_hypo_cutoff_mg_dl = DEFAULT_HYPO_CUTOFF_MG_DL;
+  g_analog_settle_us = DEFAULT_ANALOG_SETTLE_US;
 }
 
 void update_iob_delivered(double u_delivered_mu_min) {
@@ -495,13 +532,22 @@ bool parse_double_token(char **cursor, double *out_val, double min_v, double max
   while (**cursor == ' ' || **cursor == '\t') {
     ++(*cursor);
   }
-  if (**cursor == '\0') {
+  const char *tok = *cursor;
+  if (*tok == '\0' || *tok == '+') {
     return false;
+  }
+  if (!((tok[0] >= '0' && tok[0] <= '9') || tok[0] == '-' || tok[0] == '.')) {
+    return false;
+  }
+  for (const char *s = tok; *s != '\0' && *s != ' ' && *s != '\t'; ++s) {
+    if (*s == 'x' || *s == 'X') {
+      return false;  // Reject C99 hex floating-point literals (e.g., 0x1p2).
+    }
   }
   errno = 0;
   char *end = nullptr;
-  const double val = std::strtod(*cursor, &end);
-  if (errno != 0 || end == *cursor || (*end != ' ' && *end != '\t' && *end != '\0')) {
+  const double val = std::strtod(tok, &end);
+  if (errno != 0 || end == tok || (*end != ' ' && *end != '\t' && *end != '\0')) {
     return false;
   }
   if (!std::isfinite(val) || val < min_v || val > max_v) {
@@ -520,24 +566,47 @@ void handle_hello() {
   const int n = std::snprintf(
       g_resp, sizeof(g_resp),
       "{\"ok\":true,\"cmd\":\"HELLO\",\"fw_schema\":\"%s\",\"mcu_arch\":\"esp32s3\","
+      "\"chip_rev\":%u,\"cpu_mhz\":%u,\"flash_bytes\":%u,\"psram_bytes\":%u,"
       "\"firmware_sha256\":\"%s\",\"reset_reason\":\"%s\","
-      "\"pins\":{\"pwm_out\":%d,\"capture_in\":%d},\"transport_mode\":\"%s\","
-      "\"edge_capture_enabled\":%s,\"analog_path_enabled\":%s,\"max_step\":%ld,"
+      "\"pins\":{\"pwm_out\":%d,\"capture_in\":%d},\"pwm_hz\":%u,\"pwm_bits\":%u,"
       "\"mac\":\"%s\",\"swarm_lib_version\":\"%s\",\"swarm_lib_commit\":\"%s\","
-      "\"session_fault_latched\":%s}",
+      "\"frame_mode\":\"%s\",\"crc_errors\":%llu,"
+      "\"guard_min_hz\":%u,\"guard_max_hz\":%u,"
+      "\"transport_mode\":\"%s\",\"edge_capture_enabled\":%s,\"analog_path_enabled\":%s,"
+      "\"analog_settle_us\":%u,\"max_step\":%ld,\"session_fault_latched\":%s,"
+      "\"ctrl\":{\"kp\":%.6f,\"kd\":%.6f,\"k_iob\":%.6f,\"iob_tau_min\":%.4f,"
+      "\"hypo_cutoff_mg_dl\":%.4f,\"u_basal_mu_min\":%.4f,\"g_target_mg_dl\":%.4f}}",
       FW_SCHEMA_VERSION,
+      static_cast<unsigned>(ESP.getChipRevision()),
+      static_cast<unsigned>(ESP.getCpuFreqMHz()),
+      static_cast<unsigned>(ESP.getFlashChipSize()),
+      static_cast<unsigned>(ESP.getPsramSize()),
       sha,
       reset_reason_str(esp_reset_reason()),
       PIN_PWM_OUT,
       PIN_CAPTURE_IN,
-      TRANSPORT_MODE_STR,
-      EDGE_CAPTURE_ACTIVE ? "true" : "false",
-      ANALOG_PATH_ENABLED ? "true" : "false",
-      MAX_STEP_INDEX,
+      static_cast<unsigned>(PWM_FREQ_HZ),
+      static_cast<unsigned>(PWM_RES_BITS),
       mac,
       SWARM_LIB_VERSION,
       SWARM_LIB_COMMIT,
-      g_session_fault_latched ? "true" : "false");
+      g_crc16_mode ? "crc16" : "raw",
+      static_cast<unsigned long long>(g_frame_dec.crcErrors()),
+      static_cast<unsigned>(GUARD_MIN_FREQ_HZ),
+      static_cast<unsigned>(GUARD_MAX_FREQ_HZ),
+      TRANSPORT_MODE_STR,
+      EDGE_CAPTURE_ACTIVE ? "true" : "false",
+      ANALOG_PATH_ENABLED ? "true" : "false",
+      static_cast<unsigned>(g_analog_settle_us),
+      MAX_STEP_INDEX,
+      g_session_fault_latched ? "true" : "false",
+      g_kp,
+      g_kd,
+      g_k_iob,
+      g_iob_tau_min,
+      g_hypo_cutoff_mg_dl,
+      g_u_basal_mu_min,
+      g_target_mg_dl);
   if (n > 0 && static_cast<size_t>(n) < sizeof(g_resp)) {
     emit_json(g_resp);
   } else {
@@ -546,6 +615,8 @@ void handle_hello() {
 }
 
 void handle_reset() {
+  // Preserve active CTRL parameters and g_analog_settle_us across RESET so host
+  // CTRL -> RESET -> STEP ordering never silently wipes patient u_basal_mu_min.
   g_has_prev_g = false;
   g_prev_g = 0.0;
   g_s1_hat_mu = 0.0;
@@ -554,13 +625,68 @@ void handle_reset() {
   g_session_guard = cts::LoopbackGuard(make_loopback_cfg());
   pwm_set_freq_hw(PWM_FREQ_HZ);
   pwm_write_duty_hw(0);
-  emit_json("{\"ok\":true,\"cmd\":\"RESET\",\"session_fault_latched\":false}");
+  const int n = std::snprintf(
+      g_resp, sizeof(g_resp),
+      "{\"ok\":true,\"cmd\":\"RESET\",\"session_fault_latched\":false,"
+      "\"ctrl\":{\"kp\":%.6f,\"kd\":%.6f,\"k_iob\":%.6f,\"iob_tau_min\":%.4f,"
+      "\"hypo_cutoff_mg_dl\":%.4f,\"u_basal_mu_min\":%.4f,\"g_target_mg_dl\":%.4f},"
+      "\"analog_settle_us\":%u}",
+      g_kp,
+      g_kd,
+      g_k_iob,
+      g_iob_tau_min,
+      g_hypo_cutoff_mg_dl,
+      g_u_basal_mu_min,
+      g_target_mg_dl,
+      static_cast<unsigned>(g_analog_settle_us));
+  if (n > 0 && static_cast<size_t>(n) < sizeof(g_resp)) {
+    emit_json(g_resp);
+  } else {
+    emit_json("{\"ok\":false,\"cmd\":\"RESET\",\"err\":\"tx_overflow\"}");
+  }
 }
 
 void handle_ctrl(char *args) {
-  // CTRL <kp> <kd> <k_iob> <iob_tau_min> <hypo_cutoff_mg_dl> <u_basal_mu_min>
-  double kp = 0.0, kd = 0.0, k_iob = 0.0, tau = 0.0, hypo = 0.0, u_b = 0.0;
+  // CTRL RESET
+  // CTRL <kp> <kd> <k_iob> <iob_tau_min> <hypo_cutoff_mg_dl> <u_basal_mu_min> [analog_settle_us]
   char *p = args;
+  while (*p == ' ' || *p == '\t') {
+    ++p;
+  }
+  if (std::strncmp(p, "RESET", 5) == 0 && (p[5] == ' ' || p[5] == '\t' || p[5] == '\0')) {
+    p += 5;
+    while (*p == ' ' || *p == '\t') {
+      ++p;
+    }
+    if (*p != '\0') {
+      emit_json("{\"ok\":false,\"cmd\":\"CTRL\",\"err\":\"trailing_args\"}");
+      return;
+    }
+    restore_default_ctrl();
+    const int n = std::snprintf(
+        g_resp, sizeof(g_resp),
+        "{\"ok\":true,\"cmd\":\"CTRL\",\"action\":\"reset\","
+        "\"ctrl\":{\"kp\":%.6f,\"kd\":%.6f,\"k_iob\":%.6f,\"iob_tau_min\":%.4f,"
+        "\"hypo_cutoff_mg_dl\":%.4f,\"u_basal_mu_min\":%.4f,\"g_target_mg_dl\":%.4f},"
+        "\"analog_settle_us\":%u}",
+        g_kp,
+        g_kd,
+        g_k_iob,
+        g_iob_tau_min,
+        g_hypo_cutoff_mg_dl,
+        g_u_basal_mu_min,
+        g_target_mg_dl,
+        static_cast<unsigned>(g_analog_settle_us));
+    if (n > 0 && static_cast<size_t>(n) < sizeof(g_resp)) {
+      emit_json(g_resp);
+    } else {
+      emit_json("{\"ok\":false,\"cmd\":\"CTRL\",\"err\":\"tx_overflow\"}");
+    }
+    return;
+  }
+
+  double kp = 0.0, kd = 0.0, k_iob = 0.0, tau = 0.0, hypo = 0.0, u_b = 0.0;
+  long settle_us = static_cast<long>(g_analog_settle_us);
   if (!parse_double_token(&p, &kp, 0.0, 5.0) ||
       !parse_double_token(&p, &kd, 0.0, 50.0) ||
       !parse_double_token(&p, &k_iob, 0.0, 1.0) ||
@@ -574,8 +700,19 @@ void handle_ctrl(char *args) {
     ++p;
   }
   if (*p != '\0') {
-    emit_json("{\"ok\":false,\"cmd\":\"CTRL\",\"err\":\"trailing_args\"}");
-    return;
+    if (!parse_int_token(&p, &settle_us,
+                         static_cast<long>(MIN_ANALOG_SETTLE_US),
+                         static_cast<long>(MAX_ANALOG_SETTLE_US))) {
+      emit_json("{\"ok\":false,\"cmd\":\"CTRL\",\"err\":\"bad_args\"}");
+      return;
+    }
+    while (*p == ' ' || *p == '\t') {
+      ++p;
+    }
+    if (*p != '\0') {
+      emit_json("{\"ok\":false,\"cmd\":\"CTRL\",\"err\":\"trailing_args\"}");
+      return;
+    }
   }
   g_kp = kp;
   g_kd = kd;
@@ -583,7 +720,133 @@ void handle_ctrl(char *args) {
   g_iob_tau_min = tau;
   g_hypo_cutoff_mg_dl = hypo;
   g_u_basal_mu_min = u_b;
-  emit_json("{\"ok\":true,\"cmd\":\"CTRL\"}");
+  g_analog_settle_us = static_cast<uint32_t>(settle_us);
+  const int n = std::snprintf(
+      g_resp, sizeof(g_resp),
+      "{\"ok\":true,\"cmd\":\"CTRL\","
+      "\"ctrl\":{\"kp\":%.6f,\"kd\":%.6f,\"k_iob\":%.6f,\"iob_tau_min\":%.4f,"
+      "\"hypo_cutoff_mg_dl\":%.4f,\"u_basal_mu_min\":%.4f,\"g_target_mg_dl\":%.4f},"
+      "\"analog_settle_us\":%u}",
+      g_kp,
+      g_kd,
+      g_k_iob,
+      g_iob_tau_min,
+      g_hypo_cutoff_mg_dl,
+      g_u_basal_mu_min,
+      g_target_mg_dl,
+      static_cast<unsigned>(g_analog_settle_us));
+  if (n > 0 && static_cast<size_t>(n) < sizeof(g_resp)) {
+    emit_json(g_resp);
+  } else {
+    emit_json("{\"ok\":false,\"cmd\":\"CTRL\",\"err\":\"tx_overflow\"}");
+  }
+}
+
+void handle_selftest() {
+  static const uint32_t kSweeps[5] = {0, 25, 50, 75, 100};
+  const cts::LoopbackConfig guard_cfg = make_loopback_cfg();
+  pwm_set_freq_hw(PWM_FREQ_HZ);
+
+  size_t pos = 0;
+  bool all_pass = true;
+  int written = std::snprintf(g_resp, sizeof(g_resp), "{\"ok\":true,\"cmd\":\"SELFTEST\",\"points\":[");
+  if (written < 0 || static_cast<size_t>(written) >= sizeof(g_resp)) {
+    emit_json("{\"ok\":false,\"cmd\":\"SELFTEST\",\"err\":\"tx_overflow\"}");
+    return;
+  }
+  pos = static_cast<size_t>(written);
+
+  for (size_t i = 0; i < 5; ++i) {
+    const double target_pct = static_cast<double>(kSweeps[i]);
+    const uint32_t duty_hw = static_cast<uint32_t>(
+        std::lround((target_pct / 100.0) * static_cast<double>(PWM_MAX_DUTY)));
+    pwm_write_duty_hw(duty_hw);
+    const CaptureResult cap = capture_pwm_window();
+    const double cmd_pct = (static_cast<double>(duty_hw) / static_cast<double>(PWM_MAX_DUTY)) * 100.0;
+    const double err_pct = std::fabs(cap.duty_pct - cmd_pct);
+
+    const bool exact_low = (duty_hw == 0u);
+    const bool exact_high = (duty_hw == PWM_MAX_DUTY);
+    const bool near_low = (duty_hw > 0u && duty_hw < RAIL_MARGIN);
+    const bool near_high = (duty_hw > PWM_MAX_DUTY - RAIL_MARGIN && duty_hw < PWM_MAX_DUTY);
+
+    // Fresh LoopbackGuard per sweep point so one failing point does not mask subsequent points.
+    cts::LoopbackGuard guard(guard_cfg);
+    const char *guard_mode = "interior_pulse";
+    bool rail_ok = true;
+    bool edges_ok = true;
+    bool freq_ok = true;
+
+    if (exact_low || exact_high) {
+      guard_mode = "rail_exact";
+      const int expected_lvl = exact_high ? 1 : 0;
+      rail_ok = (cap.level_vote == expected_lvl);
+    } else if (near_low || near_high) {
+      guard_mode = "rail_majority";
+      const int expected_lvl = near_high ? 1 : 0;
+      rail_ok = (cap.level_vote == expected_lvl);
+    } else {
+      guard_mode = "interior_pulse";
+      guard.observePulseWindow(cap.edges, cap.window_us, cap.end_us);
+      edges_ok = (cap.edges >= 6u);
+      freq_ok = (cap.period_us >= PERIOD_MIN_US && cap.period_us <= PERIOD_MAX_US);
+    }
+
+    const bool pt_pass = !guard.latched() && rail_ok && edges_ok && freq_ok && (err_pct <= 2.5);
+    if (!pt_pass) {
+      all_pass = false;
+    }
+
+    written = std::snprintf(
+        g_resp + pos, sizeof(g_resp) - pos,
+        "%s{\"duty_cmd\":%.2f,\"duty_cap\":%.2f,\"edges\":%u,\"period_us\":%.1f,"
+        "\"err_pct\":%.2f,\"guard_fault\":\"%s\",\"guard_mode\":\"%s\",\"pass\":%s}",
+        i ? "," : "",
+        cmd_pct,
+        cap.duty_pct,
+        static_cast<unsigned>(cap.edges),
+        cap.period_us,
+        err_pct,
+        cts::loopbackFaultName(guard.fault()),
+        guard_mode,
+        pt_pass ? "true" : "false");
+    if (written < 0 || static_cast<size_t>(written) >= sizeof(g_resp) - pos) {
+      pwm_write_duty_hw(0);
+      emit_json("{\"ok\":false,\"cmd\":\"SELFTEST\",\"err\":\"tx_overflow\"}");
+      return;
+    }
+    pos += static_cast<size_t>(written);
+  }
+
+  pwm_write_duty_hw(0);
+  written = std::snprintf(g_resp + pos, sizeof(g_resp) - pos, "],\"pass\":%s}", all_pass ? "true" : "false");
+  if (written < 0 || static_cast<size_t>(written) >= sizeof(g_resp) - pos) {
+    emit_json("{\"ok\":false,\"cmd\":\"SELFTEST\",\"err\":\"tx_overflow\"}");
+    return;
+  }
+  emit_json(g_resp);
+}
+
+void handle_wdt_test() {
+  // Controlled hardware task-watchdog reset test ONLY. On reboot, HELLO reports TASK_WDT.
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+  esp_task_wdt_config_t cfg = {
+      .timeout_ms = 3000,
+      .idle_core_mask = (1u << portNUM_PROCESSORS) - 1u,
+      .trigger_panic = true,
+  };
+  esp_task_wdt_reconfigure(&cfg);
+#else
+  esp_task_wdt_init(3, true);
+#endif
+  if (esp_task_wdt_status(nullptr) != ESP_OK) {
+    esp_task_wdt_add(nullptr);
+  }
+  emit_json("{\"ok\":true,\"cmd\":\"WDT_TEST\",\"note\":\"blocking_for_hw_twdt\"}");
+  Serial.flush();
+  for (;;) {
+    __asm__ __volatile__("nop");
+  }
 }
 
 void handle_frame(const char *mode_arg) {
@@ -599,8 +862,16 @@ void handle_frame(const char *mode_arg) {
     emit_json("{\"ok\":false,\"cmd\":\"FRAME\",\"err\":\"bad_mode\"}");
     return;
   }
-  emit_json(g_crc16_mode ? "{\"ok\":true,\"cmd\":\"FRAME\",\"mode\":\"crc16\"}"
-                         : "{\"ok\":true,\"cmd\":\"FRAME\",\"mode\":\"raw\"}");
+  const int n = std::snprintf(
+      g_resp, sizeof(g_resp),
+      "{\"ok\":true,\"cmd\":\"FRAME\",\"mode\":\"%s\",\"crc_errors\":%llu}",
+      g_crc16_mode ? "crc16" : "raw",
+      static_cast<unsigned long long>(g_frame_dec.crcErrors()));
+  if (n > 0 && static_cast<size_t>(n) < sizeof(g_resp)) {
+    emit_json(g_resp);
+  } else {
+    emit_json("{\"ok\":false,\"cmd\":\"FRAME\",\"err\":\"tx_overflow\"}");
+  }
 }
 
 void handle_step(char *args) {
@@ -639,24 +910,46 @@ void handle_step(char *args) {
   const int64_t t1_us = esp_timer_get_time();
   const uint32_t latency_us = static_cast<uint32_t>(t1_us >= t0_us ? (t1_us - t0_us) : 0);
 
+  double u_drive = u_cmd;
   uint32_t duty_drive = duty_cmd;
   uint32_t step_fault_flag = 0u;
   if (mode == 1) {
+    u_drive = 0.0;
     duty_drive = 0u;
   } else if (mode == 2) {
+    u_drive = U_MAX_MU_MIN;
     duty_drive = PWM_MAX_DUTY;
   } else if (mode == 3) {
     pwm_set_freq_hw(PWM_FREQ_GLITCH_HZ);
   }
 
-  if (!analog_dac_write_u(u_cmd)) {
+  if (!analog_dac_write_u(u_drive)) {
     step_fault_flag |= FAULT_ANALOG_NOT_READY;
   }
   pwm_write_duty_hw(duty_drive);
   const CaptureResult cap = capture_pwm_window();
+
+  // Separate analog settle wait (>= 5 * rc_tau_ms for PWM_RC_ADS1115) without
+  // blocking digital PWM capture timing on single_board_pwm.
+  const uint64_t elapsed_after_drive_us = static_cast<uint64_t>(CAPTURE_SETTLE_US) + cap.window_us;
+  if (ANALOG_PATH_ENABLED && static_cast<uint64_t>(g_analog_settle_us) > elapsed_after_drive_us) {
+    const uint64_t rem_us = static_cast<uint64_t>(g_analog_settle_us) - elapsed_after_drive_us;
+    const uint32_t rem_ms = static_cast<uint32_t>(rem_us / 1000ULL);
+    const uint32_t rem_sub_us = static_cast<uint32_t>(rem_us % 1000ULL);
+    if (rem_ms > 0u) {
+      delay(rem_ms);
+    }
+    if (rem_sub_us > 0u) {
+      delayMicroseconds(rem_sub_us);
+    }
+  }
   const AnalogReadStatus analog_st = analog_adc_read_ads1115();
+  if (ANALOG_PATH_ENABLED && !analog_st.ready) {
+    step_fault_flag |= FAULT_ANALOG_NOT_READY;
+  }
   if (mode == 3) {
     pwm_set_freq_hw(PWM_FREQ_HZ);
+    pwm_write_duty_hw(duty_drive);
   }
 
   const double duty_cmd_pct = (static_cast<double>(duty_cmd) / static_cast<double>(PWM_MAX_DUTY)) * 100.0;
@@ -671,8 +964,8 @@ void handle_step(char *args) {
   if (exact_low || exact_high) {
     guard_mode = "rail_exact";
     const int expected_lvl = exact_high ? 1 : 0;
-    const RailObserveResult obs = observe_level(expected_lvl, false);
-    if (!obs.matched) {
+    // 17-sample majority vote (cap.level_vote) guards exact rails against single-sample glitches.
+    if (cap.level_vote != expected_lvl) {
       step_fault_flag |= FAULT_RAIL_MISMATCH;
       g_session_fault_latched = true;
     }
@@ -680,8 +973,7 @@ void handle_step(char *args) {
     guard_mode = "rail_majority";
     const int expected_lvl = near_high ? 1 : 0;
     // Majority vote across 17 coprime-spaced (577 us) samples avoids single-instant notch and 1 kHz phase-lock errors.
-    const int voted = cap.level_vote;
-    if (voted != expected_lvl) {
+    if (cap.level_vote != expected_lvl) {
       step_fault_flag |= FAULT_RAIL_MISMATCH;
       g_session_fault_latched = true;
     }
@@ -692,7 +984,7 @@ void handle_step(char *args) {
     if (cap.edges == 0u) {
       step_fault_flag |= FAULT_NO_EDGES;
     }
-    if (cap.period_us > 0.0 && (cap.period_us < 950.0 || cap.period_us > 1050.0)) {
+    if (cap.period_us > 0.0 && (cap.period_us < PERIOD_MIN_US || cap.period_us > PERIOD_MAX_US)) {
       step_fault_flag |= FAULT_FREQ_DRIFT;
     }
     if (step_guard.fault() == cts::LoopbackFault::FreqDrift) {
@@ -707,7 +999,7 @@ void handle_step(char *args) {
     step_fault_flag |= FAULT_DUTY_MISMATCH;
     g_session_fault_latched = true;
   }
-  if ((step_fault_flag & (FAULT_NO_EDGES | FAULT_FREQ_DRIFT)) != 0u) {
+  if ((step_fault_flag & (FAULT_NO_EDGES | FAULT_FREQ_DRIFT | FAULT_ANALOG_NOT_READY)) != 0u) {
     g_session_fault_latched = true;
   }
 
@@ -717,16 +1009,17 @@ void handle_step(char *args) {
   const int n = std::snprintf(
       g_resp, sizeof(g_resp),
       "{\"ok\":true,\"cmd\":\"STEP\",\"seed\":%ld,\"step\":%ld,\"arm\":%ld,\"mode\":%ld,"
-      "\"u_cmd\":%.4f,\"iob_mu\":%.4f,\"duty_cmd\":%u,\"duty_cap\":%.4f,"
+      "\"u_cmd\":%.4f,\"u_drive\":%.4f,\"iob_mu\":%.4f,\"duty_cmd\":%u,\"duty_cap\":%.4f,"
       "\"edges\":%u,\"window_us\":%llu,\"period_us\":%.2f,\"u_eff\":%.4f,"
       "\"latency_us\":%u,\"step_fault_flag\":%u,\"session_fault_latched\":%s,"
       "\"guard_fault\":\"%s\",\"guard_mode\":\"%s\",\"transport_mode\":\"%s\","
-      "\"analog_status\":\"%s\",\"adc_raw\":%ld,\"voltage_v\":%.4f}",
+      "\"analog_status\":\"%s\",\"adc_raw\":%ld,\"voltage_v\":%.4f,\"crc_errors\":%llu}",
       seed,
       step,
       arm,
       mode,
       u_cmd,
+      u_drive,
       iob_mu_before,
       static_cast<unsigned>(duty_cmd),
       cap.duty_pct,
@@ -742,7 +1035,8 @@ void handle_step(char *args) {
       TRANSPORT_MODE_STR,
       analog_st.status,
       static_cast<long>(analog_st.raw_code),
-      analog_st.voltage_v);
+      analog_st.voltage_v,
+      static_cast<unsigned long long>(g_frame_dec.crcErrors()));
   if (n > 0 && static_cast<size_t>(n) < sizeof(g_resp)) {
     emit_json(g_resp);
   } else {
@@ -753,8 +1047,12 @@ void handle_step(char *args) {
 void handle_line(char *line) {
   if (std::strcmp(line, "HELLO") == 0) {
     handle_hello();
+  } else if (std::strcmp(line, "SELFTEST") == 0) {
+    handle_selftest();
   } else if (std::strcmp(line, "RESET") == 0) {
     handle_reset();
+  } else if (std::strcmp(line, "WDT_TEST") == 0) {
+    handle_wdt_test();
   } else if (std::strncmp(line, "CTRL ", 5) == 0) {
     handle_ctrl(line + 5);
   } else if (std::strncmp(line, "FRAME ", 6) == 0) {
@@ -791,17 +1089,30 @@ void loop() {
           g_line[plen] = '\0';
           handle_line(g_line);
         } else {
-          emit_json("{\"ok\":false,\"err\":\"line_overflow\"}");
+          emit_frame_error("line_overflow");
         }
       } else if (code == cts::LineFrameCode::BadCrc) {
         g_reported_frame_err = false;
-        emit_json("{\"ok\":false,\"err\":\"bad_crc\"}");
-      } else if (code == cts::LineFrameCode::BadFormat && !g_reported_frame_err) {
-        emit_json("{\"ok\":false,\"err\":\"bad_frame\"}");
-        g_reported_frame_err = (raw != '\n');
-      } else if (code == cts::LineFrameCode::Overflow && !g_reported_frame_err) {
-        emit_json("{\"ok\":false,\"err\":\"line_overflow\"}");
-        g_reported_frame_err = true;
+        emit_frame_error("bad_crc");
+      } else if (code == cts::LineFrameCode::BadFormat) {
+        if (!g_reported_frame_err) {
+          emit_frame_error("bad_frame");
+          if (raw != '\n') {
+            g_reported_frame_err = true;
+          }
+        } else if (raw == '\n') {
+          g_reported_frame_err = false;
+        }
+      } else if (code == cts::LineFrameCode::Overflow) {
+        if (!g_reported_frame_err) {
+          emit_frame_error("line_overflow");
+          g_reported_frame_err = true;
+        }
+      } else if (code == cts::LineFrameCode::InvalidChar) {
+        if (!g_reported_frame_err) {
+          emit_frame_error("invalid_char");
+          g_reported_frame_err = true;
+        }
       } else if (raw == '\n') {
         g_reported_frame_err = false;
       }

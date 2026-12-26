@@ -240,6 +240,9 @@ class SingleBoardPWMTransport(BasePreparedTransport):
 class PwmRcAds1115Transport(BasePreparedTransport):
     """Dual-board PWM -> RC LPF -> ADS1115 transport with mandatory parallel digital edge capture."""
 
+    period_min_us: float = 870.0
+    period_max_us: float = 1176.5
+
     def __init__(self, provenance: DualBoardProvenance) -> None:
         if provenance.transport_mode != "pwm_rc_ads1115":
             raise ValueError("Expected transport_mode='pwm_rc_ads1115'")
@@ -258,13 +261,25 @@ class PwmRcAds1115Transport(BasePreparedTransport):
         self,
         period_us: float,
         *,
-        min_period_us: float = 950.0,
-        max_period_us: float = 1050.0,
+        is_rail: bool = False,
+        min_period_us: float | None = None,
+        max_period_us: float | None = None,
     ) -> bool:
-        """Check parallel digital edge capture channel for 2 kHz ``mode=3`` frequency glitches."""
-        if period_us <= 0.0 or not math.isfinite(period_us):
-            return False
-        return not (min_period_us <= period_us <= max_period_us)
+        """Check parallel digital edge capture channel for frequency glitches or missing edges.
+
+        Non-finite or negative periods always fault. A zero period (no edges) is
+        accepted on constant DC rails (``is_rail=True``) and flagged as a fault on
+        interior PWM steps (``is_rail=False``).
+        """
+        if not math.isfinite(period_us) or period_us < 0.0:
+            return True
+        if period_us == 0.0:
+            return not is_rail
+        lo = self.period_min_us if min_period_us is None else min_period_us
+        hi = self.period_max_us if max_period_us is None else max_period_us
+        if lo > hi:
+            raise ValueError(f"min_period_us ({lo}) must be <= max_period_us ({hi})")
+        return period_us < lo or period_us > hi
 
 
 class Mcp4725DacAds1115Transport(BasePreparedTransport):

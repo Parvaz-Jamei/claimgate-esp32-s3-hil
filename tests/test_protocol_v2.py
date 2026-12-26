@@ -1,0 +1,169 @@
+"""Unit tests for host-side ESP32-S3 HIL v2 protocol client and parser.
+
+Post-run analysis note:
+Before admitting a Phase 2 HIL cohort into ClaimGate (``claimgate_bundle_v2``),
+host scripts validate firmware identity (``HELLO`` -> ``McuProvenance``), 5-point
+loopback sweep (``SELFTEST``), CRC-16 framing (``FRAME CRC16``), strict command
+sequencing (``RESET -> CTRL -> STEP``), and hardware ``iso_dose`` schedule replay
+(``arm == 3`` with integer ``iso_u_x1000``). Every transport error and fault flag
+fails closed without coercing missing or malformed telemetry fields.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from hil_study.protocol_v2 import (
+    ALPHA_V2,
+    DEFAULT_CTRL_PARAMS_V2,
+    EVAL_SEEDS_V2,
+    FAMILY_A_SIZE_V2,
+    POWER_SPEC_V2,
+    FirmwareErrorResponse,
+    HilV2Client,
+    MockFirmwareV2Transport,
+    ProtocolError,
+    ProtocolOrderError,
+    mcu_provenance_from_hello,
+    parse_v2_error,
+)
+
+
+def test_constants_match_study_plan_v2() -> None:
+    assert len(EVAL_SEEDS_V2) == 40
+    assert (EVAL_SEEDS_V2[0], EVAL_SEEDS_V2[-1]) == (2001, 2040)
+    assert POWER_SPEC_V2["effect_size"] == 0.55
+    assert POWER_SPEC_V2["alpha"] == pytest.approx(ALPHA_V2 / FAMILY_A_SIZE_V2)
+    assert POWER_SPEC_V2["target_power"] == 0.80
+    assert POWER_SPEC_V2["test"] == "paired"
+    assert POWER_SPEC_V2["alternative"] == "two-sided"
+
+
+def test_protocol_v2_full_roundtrip_crc16_and_provenance() -> None:
+    mock = MockFirmwareV2Transport(transport_mode="pwm_rc_ads1115", firmware_sha256="b" * 64)
+    client = HilV2Client(mock, crc16=True)
+    assert client.crc16_enabled is True
+
+    hello = client.hello()
+    assert hello["fw_schema"] == "hil_fw_v2"
+    assert hello["transport_mode"] == "pwm_rc_ads1115"
+    prov = mcu_provenance_from_hello(
+        hello,
+        board_id="esp32s3-cam-n16r8-b1",
+        capture_metric_name="pwm_selftest_max_abs_err_pct",
+        capture_error=0.05,
+        median_latency_us=14.0,
+        p99_latency_us=22.0,
+        loopback_mode=True,
+    )
+    assert prov.mcu_arch == "esp32s3"
+    assert prov.flash_bytes == 16 * 1024 * 1024
+    assert prov.psram_bytes == 8 * 1024 * 1024
+    assert prov.firmware_sha256 == "b" * 64
+    assert prov.cpu_mhz == 240.0
+    assert prov.transport_mode == "pwm_rc_ads1115"
+
+    st = client.selftest()
+    assert st["pass"] is True
+    assert len(st["points"]) == 5
+
+    wdt = client.wdt_test()
+    assert wdt["ok"] is True
+    assert wdt["cmd"] == "WDT_TEST"
+
+    rst = client.reset()
+    assert rst["session_fault_latched"] is False
+    assert client.reset_done is True
+    assert client.ctrl_configured is False
+
+    cfg = client.set_ctrl(
+        kp=0.40,
+        kd=4.00,
+        k_iob=0.030,
+        iob_tau_min=55.0,
+        hypo_cutoff_mg_dl=95.0,
+        u_basal_mu_min=6.25,
+        analog_settle_us=25_000,
+    )
+    assert cfg["ctrl"]["u_basal_mu_min"] == pytest.approx(6.25)
+    assert cfg["analog_settle_us"] == 25_000
+    assert client.ctrl_configured is True
+
+    # Closed-loop arm=1 step with strict field checks.
+    s1 = client.step(2001, 0, 14500, arm=1, mode=0)
+    assert s1["step_fault_flag"] == 0
+    assert s1["session_fault_latched"] is False
+    assert s1["crc_errors"] == 0
+    assert s1["transport_mode"] == "pwm_rc_ads1115"
+    assert s1["analog_status"] == "NOT_RUN"
+    assert s1["u_drive"] == pytest.approx(s1["u_eff"], abs=1e-4)
+
+    # Fault mode=2 latches session_fault_latched and leaves step_fault_flag per-step.
+    s_fault = client.step(2001, 1, 11000, arm=1, mode=2)
+    assert s_fault["step_fault_flag"] != 0
+    assert s_fault["session_fault_latched"] is True
+    assert s_fault["u_drive"] > s_fault["u_cmd"]
+
+    # arm==3 hardware iso_dose replay encodes 6th arg iso_u_x1000.
+    s_iso = client.step(2001, 2, 11000, arm=3, mode=0, iso_u_mu_min=18.375)
+    assert s_iso["arm"] == 3
+    assert s_iso["u_cmd"] == pytest.approx(18.375, abs=1e-4)
+    assert mock.last_commands[-1] == "STEP 2001 2 11000 3 0 18375"
+
+    # CTRL RESET restores firmware defaults and disarms ctrl_configured until re-set.
+    cr = client.ctrl_reset()
+    assert cr["action"] == "reset"
+    assert cr["ctrl"] == DEFAULT_CTRL_PARAMS_V2
+    assert client.ctrl_configured is False
+    with pytest.raises(ProtocolOrderError):
+        client.step(2001, 3, 11000, arm=1, mode=0)
+
+
+def test_protocol_v2_order_and_arg_guards() -> None:
+    mock = MockFirmwareV2Transport()
+    client = HilV2Client(mock)
+
+    with pytest.raises(ProtocolOrderError):
+        client.set_ctrl(0.40, 4.00, 0.030, 55.0, 95.0, 8.0)
+    with pytest.raises(ProtocolOrderError):
+        client.step(2001, 0, 11000, arm=1, mode=0)
+
+    client.reset()
+    with pytest.raises(ProtocolOrderError):
+        client.step(2001, 0, 11000, arm=1, mode=0)
+
+    client.set_ctrl(0.40, 4.00, 0.030, 55.0, 95.0, 8.0)
+
+    with pytest.raises(ValueError, match="iso_u_mu_min is required"):
+        client.step(2001, 0, 11000, arm=3, mode=0)
+    with pytest.raises(ValueError, match="must be None"):
+        client.step(2001, 0, 11000, arm=1, mode=0, iso_u_mu_min=10.0)
+    with pytest.raises(ProtocolError, match="<= 2015"):
+        client.step(2001, 2016, 11000, arm=1, mode=0)
+    with pytest.raises(ProtocolError, match="analog_settle_us"):
+        client.set_ctrl(0.40, 4.00, 0.030, 55.0, 95.0, 8.0, analog_settle_us=1000)
+
+
+def test_protocol_v2_error_parsing_and_invalid_char() -> None:
+    parsed = parse_v2_error(
+        {"ok": False, "err": "invalid_char", "crc_errors": 1, "format_errors": 2, "overflows": 0}
+    )
+    assert parsed["err"] == "invalid_char"
+    assert parsed["crc_errors"] == 1
+    assert parsed["format_errors"] == 2
+    assert parsed["overflows"] == 0
+
+    mock = MockFirmwareV2Transport()
+    client = HilV2Client(mock)
+    mock.inject_next_error(
+        {"ok": False, "err": "invalid_char", "crc_errors": 0, "format_errors": 3, "overflows": 1}
+    )
+    with pytest.raises(FirmwareErrorResponse) as exc_info:
+        client.hello()
+    assert exc_info.value.err == "invalid_char"
+    assert exc_info.value.format_errors == 3
+    assert exc_info.value.overflows == 1
+
+    # Reject boolean masquerading as int counter.
+    with pytest.raises(ProtocolError):
+        parse_v2_error({"ok": False, "err": "bad_crc", "crc_errors": True})

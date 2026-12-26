@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
 
 from codontrace.provenance.rocrate import validate_rocrate_metadata
+
 from hil_study.build_bundle import build_and_audit, verify_run_integrity
 from hil_study.fault_suite import run_fault_suite
 from hil_study.heldout_faults import run_heldout_faults

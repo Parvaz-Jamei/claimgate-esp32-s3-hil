@@ -90,19 +90,23 @@ def test_exact_detection_metrics_on_synthetic_trace() -> None:
 
 def test_rail_handling_and_near_rail_majority_vote() -> None:
     """Verify healthy hypo-suspend 0% raises zero false alarms and majority vote resists notches."""
-    # Healthy exact 0% rail (hypo suspend): no fault, not skipped.
-    det0, skip0 = guard_check_step(0, 0.0, 0.0, level_samples=[0] * 16)
+    # Healthy exact 0% rail (hypo suspend): no fault, not skipped (odd 17-sample window).
+    det0, skip0 = guard_check_step(0, 0.0, 0.0, level_samples=[0] * 17)
     assert det0 is False and skip0 is False
     # Stuck-HIGH when commanding 0% rail IS detected.
-    det_hi, _ = guard_check_step(0, 100.0, 0.0, level_samples=[1] * 16)
+    det_hi, _ = guard_check_step(0, 100.0, 0.0, level_samples=[1] * 17)
     assert det_hi is True
-    # Near-rail duty_cmd=2 with 1 stray high notch in 16 samples stays clean via majority vote.
-    notch_samples = [0] * 15 + [1]
+    # Near-rail duty_cmd=2 with 1 stray high notch in 17 samples stays clean via majority vote.
+    notch_samples = [0] * 16 + [1]
     assert majority_vote_level(notch_samples) == 0
     det_nr, skip_nr = guard_check_step(2, 0.2, 1000.0, level_samples=notch_samples)
     assert det_nr is False and skip_nr is False
+    # Even-length tie fails safe to 0 (LOW / insulin-off), matching firmware strict '>' check.
+    assert majority_vote_level([0, 1]) == 0
+    assert majority_vote_level([0] * 8 + [1] * 8) == 0
+    assert majority_vote_level([0] * 7 + [1] * 9) == 1
     # Near-rail duty_cmd=1021 stuck LOW triggers fault.
-    det_nr_bad, _ = guard_check_step(PWM_MAX_DUTY - 2, 0.0, 0.0, level_samples=[0] * 16)
+    det_nr_bad, _ = guard_check_step(PWM_MAX_DUTY - 2, 0.0, 0.0, level_samples=[0] * 17)
     assert det_nr_bad is True
 
 
@@ -127,7 +131,13 @@ def test_subtle_fault_injectors_gradual_partial_dropout_pisa() -> None:
     assert v_drop is None and is_drop is True
     assert v_ok == 120.0 and is_drop_ok is False
 
-    # PISA compression lowers observed CGM glucose transiently.
+    # PISA compression lowers observed CGM glucose transiently and clamps to [40, 400] mg/dL.
     v_pisa, pisa_active = inject_cgm_fault(suite["pisa_compression_low"], 12, 115.0)
     assert pisa_active is True and v_pisa is not None and v_pisa < 75.0
+    v_pisa_low, _ = inject_cgm_fault(suite["pisa_compression_low"], 15, 55.0)
+    assert v_pisa_low == 40.0
+    v_bias_low, _ = inject_cgm_fault(suite["partial_offset_cgm_neg30mgdl"], 12, 50.0)
+    assert v_bias_low == 40.0
+    v_bias_hi, _ = inject_cgm_fault(suite["partial_offset_cgm_pos30mgdl"], 12, 390.0)
+    assert v_bias_hi == 400.0
     assert inject_cgm_fault(suite["pisa_compression_low"], 5, 115.0) == (115.0, False)
