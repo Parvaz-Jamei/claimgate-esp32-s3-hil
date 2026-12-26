@@ -279,8 +279,8 @@ def _quantile(sorted_vals: Sequence[float], q: float) -> float | None:
     if len(sorted_vals) == 1:
         return float(sorted_vals[0])
     pos = q * (len(sorted_vals) - 1)
-    lo = int(math.floor(pos))
-    hi = int(math.ceil(pos))
+    lo = math.floor(pos)
+    hi = math.ceil(pos)
     frac = pos - lo
     return float(sorted_vals[lo] + frac * (sorted_vals[hi] - sorted_vals[lo]))
 

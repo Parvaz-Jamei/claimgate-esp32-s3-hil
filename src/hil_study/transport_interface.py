@@ -281,7 +281,7 @@ class Mcp4725DacAds1115Transport(BasePreparedTransport):
     def dac_code_from_u(u_mu_min: float, u_max_mu_min: float = 120.0) -> int:
         """Quantize insulin rate [mU/min] to 12-bit MCP4725 code (0..4095)."""
         frac = max(0.0, min(1.0, u_mu_min / u_max_mu_min))
-        return int(math.floor(frac * 4095.0 + 0.5))
+        return math.floor(frac * 4095.0 + 0.5)
 
 
 def build_iso_dose_schedule(u_delivered_trace: Sequence[float]) -> tuple[float, ...]:

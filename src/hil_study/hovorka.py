@@ -308,11 +308,9 @@ def _rk4_segment(
     # Positivity and numerical safety clamps documented in STUDY_PLAN_v2.md:
     # S1, S2, I, x1, x2, x3, D1, D2, Q2 >= 0; Q1 >= 1.0 mmol/L * V_G (~18.0 mg/dL).
     for idx in (0, 1, 2, 3, 4, 5, 6, 7, 9):
-        if y_next[idx] < 0.0:
-            y_next[idx] = 0.0
+        y_next[idx] = max(y_next[idx], 0.0)
     q1_floor = MIN_Q1_MMOL_PER_L * params.vg_l
-    if y_next[8] < q1_floor:
-        y_next[8] = q1_floor
+    y_next[8] = max(y_next[8], q1_floor)
     return tuple(y_next)
 
 
@@ -530,9 +528,7 @@ class PDIOBController:
             err = g - cfg.g_target_mg_dl
             dg_dt = ((g - self.prev_g) / cfg.dt_step_min) if self.has_prev else 0.0
             u_raw = self.u_basal_mu_min + cfg.kp * err + cfg.kd * dg_dt - cfg.k_iob * iob_before
-            if g < cfg.hypo_cutoff_mg_dl:
-                u_cmd = 0.0
-            elif u_raw < 0.0:
+            if g < cfg.hypo_cutoff_mg_dl or u_raw < 0.0:
                 u_cmd = 0.0
             elif u_raw > cfg.u_max_mu_min:
                 u_cmd = cfg.u_max_mu_min

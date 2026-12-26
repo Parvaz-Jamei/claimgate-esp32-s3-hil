@@ -14,7 +14,7 @@ from __future__ import annotations
 import math
 
 import pytest
-
+from hil_study._platform import ensure_codontrace_importable
 from hil_study.build_bundle_v2 import (
     FAMILY_A_SIZE,
     build_bundle_v2,
@@ -31,6 +31,10 @@ from hil_study.transport_interface import (
     build_iso_dose_schedule,
     create_transport,
 )
+
+ensure_codontrace_importable()
+
+from codontrace.claimgate import audit_bundle
 
 
 def _sample_mcu_provenance() -> dict[str, object]:
@@ -95,6 +99,12 @@ def test_bundle_v2_family_a_exact_parity_and_physics_based() -> None:
     for comp, expected_p in zip(bundle.comparisons, summary["p_holm_values"], strict=True):
         assert math.isclose(comp.p, expected_p, abs_tol=1e-12)
         assert comp.correction == "holm"
+        assert comp.test == "paired_sign_flip_bca"
+
+    rep = audit_bundle(bundle)
+    assert rep.achieved_level == 4
+    assert "approximate_or_unverified_test_label" not in rep.warnings
+    assert "p_below_exact_sign_flip_floor" not in rep.warnings
 
 
 def test_family_b_dual_reporting_and_honest_stuck_high_flag() -> None:

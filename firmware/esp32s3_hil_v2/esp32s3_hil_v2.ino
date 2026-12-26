@@ -25,7 +25,7 @@
 //     guard_mode            ("rail_exact" | "rail_majority" | "interior_pulse")
 // - Exact rail verification (duty_cmd == 0 or 1023) checks measured level matches target
 //   rail so healthy hypo-suspend 0% never triggers false positives.
-// - Near-rail bands (1..4, 1019..1022) use 16-sample majority voting across the window.
+// - Near-rail bands (1..4, 1019..1022) use 17-sample majority voting (577 us spacing).
 // - Horizon cap raised from 287 to 2015 steps (7 days at 5-min control cadence).
 // - Built-in PD+IOB controller matching host hil_study.hovorka.PDIOBController.
 
@@ -82,8 +82,8 @@ constexpr long MAX_STEP_INDEX = 2015L;
 
 constexpr uint32_t CAPTURE_SETTLE_US = 2000;
 constexpr uint32_t CAPTURE_WINDOW_US = 10000;  // 10 periods at 1 kHz
-constexpr uint32_t NEAR_RAIL_VOTES = 16u;
-constexpr uint32_t NEAR_RAIL_SAMPLE_SPACING_US = 500u;
+constexpr uint32_t NEAR_RAIL_VOTES = 17u;
+constexpr uint32_t NEAR_RAIL_SAMPLE_SPACING_US = 577u;  // coprime to 1000 us (1 kHz)
 
 constexpr uint32_t GUARD_MIN_FREQ_HZ = 850u;
 constexpr uint32_t GUARD_MAX_FREQ_HZ = 1150u;
@@ -99,11 +99,10 @@ constexpr double DEFAULT_HYPO_CUTOFF_MG_DL = 95.0;
 constexpr double DT_STEP_MIN = 5.0;
 constexpr double U_MAX_MU_MIN = 120.0;
 
-// Step fault bitmask constants.
+// Step fault bitmask constants (physical loopback/guard measurements only; no oracle mode bit).
 constexpr uint32_t FAULT_NO_EDGES = 0x01u;
 constexpr uint32_t FAULT_DUTY_MISMATCH = 0x02u;
 constexpr uint32_t FAULT_FREQ_DRIFT = 0x04u;
-constexpr uint32_t FAULT_INJECTED_MODE = 0x08u;
 constexpr uint32_t FAULT_RAIL_MISMATCH = 0x10u;
 constexpr uint32_t FAULT_ANALOG_NOT_READY = 0x20u;
 
@@ -256,7 +255,7 @@ AnalogReadStatus analog_adc_read_ads1115() {
   return st;
 }
 
-// Multi-sample majority vote for rail / near-rail level verification (16 spaced samples).
+// Multi-sample majority vote for rail / near-rail level verification (odd count, coprime spacing).
 int read_level_majority(uint32_t n_samples, uint32_t spacing_us) {
   uint32_t ones = 0u;
   for (uint32_t i = 0u; i < n_samples; ++i) {
@@ -267,7 +266,7 @@ int read_level_majority(uint32_t n_samples, uint32_t spacing_us) {
       delayMicroseconds(spacing_us);
     }
   }
-  return (ones * 2u >= n_samples) ? 1 : 0;
+  return (ones * 2u > n_samples) ? 1 : 0;
 }
 
 struct RailObserveResult {
@@ -338,7 +337,7 @@ CaptureResult capture_pwm_window() {
     vote_ones = gpio_get_level(static_cast<gpio_num_t>(PIN_CAPTURE_IN)) ? 1u : 0u;
     vote_total = 1u;
   }
-  const int level_vote = (vote_ones * 2u >= vote_total) ? 1 : 0;
+  const int level_vote = (vote_ones * 2u > vote_total) ? 1 : 0;
   const uint64_t window_us = t_end >= t_start ? static_cast<uint64_t>(t_end - t_start) : 0ULL;
   CaptureResult out = {edges, period_count, window_us, static_cast<uint64_t>(t_end), 0.0, 0.0, level_vote};
   if (period_count >= 2 && high_count >= 2 && period_sum_us > 0) {
@@ -571,6 +570,13 @@ void handle_ctrl(char *args) {
     emit_json("{\"ok\":false,\"cmd\":\"CTRL\",\"err\":\"bad_args\"}");
     return;
   }
+  while (*p == ' ' || *p == '\t') {
+    ++p;
+  }
+  if (*p != '\0') {
+    emit_json("{\"ok\":false,\"cmd\":\"CTRL\",\"err\":\"trailing_args\"}");
+    return;
+  }
   g_kp = kp;
   g_kd = kd;
   g_k_iob = k_iob;
@@ -598,7 +604,7 @@ void handle_frame(const char *mode_arg) {
 }
 
 void handle_step(char *args) {
-  // STEP <seed> <step> <G_x100> <arm> <mode> [iso_u_x1000]
+  // STEP <seed> <step> <G_x100> <arm> <mode> [iso_u_x1000 (required when arm==3)]
   long seed = 0, step = 0, g_x100 = 0, arm = 0, mode = 0, iso_u_x1000 = 0;
   char *p = args;
   if (!parse_int_token(&p, &seed, 0, 2147483647L) ||
@@ -609,14 +615,18 @@ void handle_step(char *args) {
     emit_json("{\"ok\":false,\"cmd\":\"STEP\",\"err\":\"bad_args\"}");
     return;
   }
+  if (arm == 3) {
+    if (!parse_int_token(&p, &iso_u_x1000, 0, 120000)) {
+      emit_json("{\"ok\":false,\"cmd\":\"STEP\",\"err\":\"bad_args\"}");
+      return;
+    }
+  }
   while (*p == ' ' || *p == '\t') {
     ++p;
   }
   if (*p != '\0') {
-    if (arm != 3 || !parse_int_token(&p, &iso_u_x1000, 0, 120000)) {
-      emit_json("{\"ok\":false,\"cmd\":\"STEP\",\"err\":\"trailing_args\"}");
-      return;
-    }
+    emit_json("{\"ok\":false,\"cmd\":\"STEP\",\"err\":\"trailing_args\"}");
+    return;
   }
 
   const double g_mg_dl = static_cast<double>(g_x100) / 100.0;
@@ -633,13 +643,10 @@ void handle_step(char *args) {
   uint32_t step_fault_flag = 0u;
   if (mode == 1) {
     duty_drive = 0u;
-    step_fault_flag |= FAULT_INJECTED_MODE;
   } else if (mode == 2) {
     duty_drive = PWM_MAX_DUTY;
-    step_fault_flag |= FAULT_INJECTED_MODE;
   } else if (mode == 3) {
     pwm_set_freq_hw(PWM_FREQ_GLITCH_HZ);
-    step_fault_flag |= FAULT_INJECTED_MODE;
   }
 
   if (!analog_dac_write_u(u_cmd)) {
@@ -672,7 +679,7 @@ void handle_step(char *args) {
   } else if (near_low || near_high) {
     guard_mode = "rail_majority";
     const int expected_lvl = near_high ? 1 : 0;
-    // Majority vote across 16 spaced samples avoids single-instant microsecond-notch false positives.
+    // Majority vote across 17 coprime-spaced (577 us) samples avoids single-instant notch and 1 kHz phase-lock errors.
     const int voted = cap.level_vote;
     if (voted != expected_lvl) {
       step_fault_flag |= FAULT_RAIL_MISMATCH;

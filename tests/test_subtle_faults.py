@@ -13,8 +13,6 @@ from __future__ import annotations
 
 import math
 
-import pytest
-
 from hil_study.subtle_faults import (
     NEAR_RAIL_SWEEP_DUTIES,
     PWM_MAX_DUTY,

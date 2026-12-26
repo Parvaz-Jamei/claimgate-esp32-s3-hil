@@ -111,7 +111,7 @@ Evaluated with step-level and episode-level **Precision, Recall, F1**, **Time-to
 - `gradual_drift`: slopes `0.25, 0.50, 1.00, 2.00` pp/step crossing the 5 pp threshold.
 - `partial_offset`: actuator duty offsets `-10, -6, -3, +3, +6, +10` pp and CGM bias `-30, -15, +15, +30` mg/dL.
 - `intermittent_dropout`: bursty `3-on / 3-off` drop/recovery windows.
-- `near_rail_glitch`: structured sweep across `duty_cmd in {1, 2, 3, 4, 1019, 1020, 1021, 1022}` motivated by v6 `seed=1011, k=173`, defended by 16-sample majority voting.
+- `near_rail_glitch`: structured sweep across `duty_cmd in {1, 2, 3, 4, 1019, 1020, 1021, 1022}` motivated by v6 `seed=1011, k=173`, defended by 17-sample majority voting (`577 us` spacing, coprime to 1 kHz).
 - `pisa_compression`: CGM compression low citing Baysal et al. (2014, PMID `25316716`).
 
 ---
@@ -123,5 +123,5 @@ No synthetic data is ever substituted for Phase 2 bench runs (`status="NOT_RUN"`
 - **`pwm_rc_ads1115`:** Board 1 PWM -> RC low-pass filter -> ADS1115 ADC **plus mandatory parallel digital edge capture on `GPIO1`** so Board 2 stays sensitive to `mode=3` 2 kHz frequency glitches attenuated by the RC filter.
 - **`mcp4725_dac_ads1115`:** Board 1 I2C 12-bit MCP4725 DAC -> ADS1115 ADC true-analog path.
 - **Hardware `iso_dose` arm (`arm=3`):** Replays recorded per-step dose schedules physically through the actuator path instead of SIL-only replay.
-- **Firmware v2 telemetry:** Separate `step_fault_flag` (reset every step) and `session_fault_latched` (persists until `RESET`), exact rail verification (zero false alarms on healthy hypo-suspend `0%`), 16-sample near-rail majority voting, and horizon extended to `step <= 2015` (7 days).
+- **Firmware v2 telemetry:** Separate `step_fault_flag` (physical loopback/guard bits only; reset every step) and `session_fault_latched` (persists until `RESET`), exact rail verification (zero false alarms on healthy hypo-suspend `0%`), 17-sample near-rail majority voting (`577 us` spacing, coprime to 1 kHz), and horizon extended to `step <= 2015` (7 days).
 - **Multi-replicate provenance:** Records Board 1 & Board 2 MAC addresses, firmware SHA-256 digests, RC `tau_ms`, ADS1115 calibration slope/intercept, and MCP4725 `Vref`.

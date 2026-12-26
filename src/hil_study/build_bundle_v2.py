@@ -178,7 +178,7 @@ def build_bundle_v2(
                 "ci_low": st["ci_low"],
                 "ci_high": st["ci_high"],
                 "p": p_adj,
-                "test": "paired_sign_flip_mitm_bca",
+                "test": "paired_sign_flip_bca",
                 "correction": "holm",
             }
         )

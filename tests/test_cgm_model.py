@@ -10,10 +10,10 @@ telemetry dropouts, and pressure-induced sensor attenuation (PISA) compression l
 
 from __future__ import annotations
 
+import itertools
 import math
 
 import pytest
-
 from hil_study.cgm_model import (
     LAG_SENSITIVITY_GRID_MIN,
     CGMConfig,
@@ -53,7 +53,7 @@ def test_ar1_noise_temporal_autocorrelation_and_drift() -> None:
     )
     samples = apply_cgm_to_trace([120.0] * 600, cfg, seed=1234)
     noises = [s.noise_mg_dl for s in samples]
-    num = sum(a * b for a, b in zip(noises[:-1], noises[1:], strict=True))
+    num = sum(a * b for a, b in itertools.pairwise(noises))
     den = sum(a * a for a in noises[:-1])
     rho1 = num / den
     assert 0.65 < rho1 < 0.92, f"Expected AR(1) lag-1 autocorrelation ~0.8, got {rho1:.3f}"

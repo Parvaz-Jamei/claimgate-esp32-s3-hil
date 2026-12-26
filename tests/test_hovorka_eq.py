@@ -13,7 +13,6 @@ from __future__ import annotations
 import math
 
 import pytest
-
 from hil_study.hovorka import (
     CALIBRATION_SEEDS,
     DEFAULT_STEP_MINUTES,
@@ -33,10 +32,10 @@ from hil_study.hovorka import (
     NOMINAL_TAU_I_MIN,
     NOMINAL_VG_PER_KG,
     NOMINAL_VI_PER_KG,
-    PDIOBConfig,
-    PDIOBController,
     HovorkaMeal,
     HovorkaParams,
+    PDIOBConfig,
+    PDIOBController,
     carbs_g_to_mmol,
     compute_glycemic_metrics_v2,
     mg_dl_to_mmol_l,
@@ -163,7 +162,7 @@ def test_pd_iob_observer_prevents_severe_stacking_hypo_on_calibration_seeds() ->
     IOB guard driven solely by delivered insulin history attenuates stacking.
     """
     naive_cfg = PDIOBConfig(kp=0.45, kd=1.80, k_iob=0.0, hypo_cutoff_mg_dl=80.0, g_target_mg_dl=110.0)
-    iob_cfg = PDIOBConfig(kp=0.25, kd=2.00, k_iob=0.02, hypo_cutoff_mg_dl=85.0, g_target_mg_dl=110.0)
+    iob_cfg = PDIOBConfig()  # locked default cand_F
 
     naive_tbr54: list[float] = []
     iob_tbr54: list[float] = []
@@ -171,15 +170,21 @@ def test_pd_iob_observer_prevents_severe_stacking_hypo_on_calibration_seeds() ->
         params = sample_hovorka_patient(seed, include_meals=True)
         u_b, s0 = solve_basal_equilibrium(params)
 
-        def run(cfg: PDIOBConfig) -> dict[str, float]:
-            state = s0
-            ctrl = PDIOBController(u_basal_mu_min=u_b, config=cfg)
+        def run(
+            cfg: PDIOBConfig,
+            *,
+            _params: HovorkaParams = params,
+            _s0: object = s0,
+            _u_b: float = u_b,
+        ) -> dict[str, float]:
+            state = _s0
+            ctrl = PDIOBController(u_basal_mu_min=_u_b, config=cfg)
             gs: list[float] = []
             us: list[float] = []
             for k in range(288):
-                u_cmd, _ = ctrl.step(state.glucose_mg_dl(params), arm_code=1)
-                state = rk4_advance(params, state, k * DEFAULT_STEP_MINUTES, u_cmd)
-                gs.append(state.glucose_mg_dl(params))
+                u_cmd, _ = ctrl.step(state.glucose_mg_dl(_params), arm_code=1)
+                state = rk4_advance(_params, state, k * DEFAULT_STEP_MINUTES, u_cmd)
+                gs.append(state.glucose_mg_dl(_params))
                 us.append(u_cmd)
             return compute_glycemic_metrics_v2(gs, us)
 
