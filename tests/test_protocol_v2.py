@@ -12,6 +12,7 @@ fails closed without coercing missing or malformed telemetry fields.
 from __future__ import annotations
 
 import pytest
+
 from hil_study.protocol_v2 import (
     ALPHA_V2,
     DEFAULT_CTRL_PARAMS_V2,

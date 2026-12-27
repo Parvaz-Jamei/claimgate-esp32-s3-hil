@@ -340,7 +340,7 @@ const char *ads1115_read_reg_u16(uint8_t reg, uint16_t *out_val) {
     return (rc == 5u) ? "i2c_timeout" : "i2c_nack";
   }
   const size_t got = Wire.requestFrom(static_cast<uint8_t>(HIL_ADS1115_ADDR),
-                                      static_cast<uint8_t>(2u),
+                                      static_cast<size_t>(2u),
                                       true);
   if (got != 2u || Wire.available() < 2) {
     while (Wire.available() > 0) {
