@@ -374,7 +374,17 @@ class HilV2Client:
         return {"ok": True, "cmd": "SELFTEST", "points": parsed_points, "pass": overall_pass}
 
     def wdt_test(self) -> dict[str, Any]:
+        """Trigger a task-watchdog reboot and reset local client framing/session state.
+
+        ``esp32s3_hil_v2.ino`` does not zero PWM output before blocking for the
+        ~3 s TWDT reboot back to ``RAW`` framing and default ``CTRL``, so run
+        ``WDT_TEST`` only while idle at 0% duty.
+        """
         msg = self._transact("WDT_TEST", expected_cmd="WDT_TEST")
+        self.crc16_enabled = False
+        self.reset_done = False
+        self.ctrl_configured = False
+        self.last_analog_settle_us = None
         return dict(msg)
 
     def set_frame_mode(self, mode: str) -> dict[str, Any]:
@@ -699,7 +709,20 @@ class MockFirmwareV2Transport:
                 )
             return self._emit({"ok": True, "cmd": "SELFTEST", "points": points, "pass": True})
         if line == "WDT_TEST":
-            return self._emit({"ok": True, "cmd": "WDT_TEST", "note": "blocking_for_hw_twdt"})
+            reply = self._emit({"ok": True, "cmd": "WDT_TEST", "note": "blocking_for_hw_twdt"})
+            # Mirror esp32s3_hil_v2.ino TWDT reboot back to RAW framing and default CTRL.
+            self.crc16_mode = False
+            self.ctrl = dict(DEFAULT_CTRL_PARAMS_V2)
+            self.analog_settle_us = DEFAULT_ANALOG_SETTLE_US_BY_TRANSPORT.get(
+                self.transport_mode,
+                ANALOG_SETTLE_MIN_US,
+            )
+            self.has_prev_g = False
+            self.prev_g = 0.0
+            self.s1_hat_mu = 0.0
+            self.s2_hat_mu = 0.0
+            self.session_fault_latched = False
+            return reply
         if line == "FRAME CRC16":
             self.crc16_mode = True
             return self._emit({"ok": True, "cmd": "FRAME", "mode": "crc16", "crc_errors": self.crc_errors})

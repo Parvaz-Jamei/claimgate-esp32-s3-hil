@@ -1536,6 +1536,23 @@ class _PySerialLineTransport:
         self._ser.close()
 
 
+def _parse_modes(raw: str) -> tuple[int, ...]:
+    """Parse a comma-separated non-empty subset of fault modes ``{0,1,2,3}``."""
+    if not raw or not raw.strip():
+        raise SystemExit(
+            f"FAIL-CLOSED: --modes must be a non-empty comma-separated subset of {{0,1,2,3}}, got {raw!r}."
+        )
+    out: list[int] = []
+    for tok in raw.split(","):
+        cleaned = tok.strip()
+        if len(cleaned) != 1 or cleaned not in "0123":
+            raise SystemExit(
+                f"FAIL-CLOSED: invalid mode token {tok!r} in --modes={raw!r}; expected values in {{0,1,2,3}}."
+            )
+        out.append(int(cleaned))
+    return tuple(out)
+
+
 def _parse_cli_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
@@ -1546,10 +1563,29 @@ def _parse_cli_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--port-board1", required=False, default="", help="Serial port for Board 1 (DUT).")
     parser.add_argument("--port-board2", required=False, default="", help="Serial port for Board 2 (Guardian).")
     parser.add_argument("--baud", type=int, default=115200)
+    parser.add_argument("--boot-wait-s", type=float, default=2.0)
     parser.add_argument("--replicate-id", default="bench_rep01")
     parser.add_argument("--steps", type=int, default=10)
     parser.add_argument("--seed", type=int, default=2001)
     parser.add_argument("--glucose-x100", type=int, default=12000, help="Constant bench smoke glucose (mg/dL x 100).")
+    parser.add_argument("--modes", default="0", help="Comma-separated fault modes from {0,1,2,3}.")
+    parser.add_argument("--non-blind", action="store_true", help="Send expected duty to Board 2 (blind_guardian=False).")
+    parser.add_argument("--cfg-settle-us", type=int, default=DEFAULT_GUARDIAN_SETTLE_US)
+    parser.add_argument("--duty-tol-pct", type=float, default=DEFAULT_GUARDIAN_DUTY_TOL_PCT)
+    parser.add_argument("--ch-disagree-pct", type=float, default=DEFAULT_GUARDIAN_CH_DISAGREE_PCT)
+    parser.add_argument("--vref-mv", type=int, default=DEFAULT_GUARDIAN_VREF_MV)
+    parser.add_argument("--sync-feedback", action="store_true", help="Forward measured delivery to Board 1 SYNC_DELIVERED.")
+    parser.add_argument("--feedback-source", choices=("digital", "analog"), default="digital")
+    parser.add_argument(
+        "--allow-digital-fallback",
+        action="store_true",
+        help="Allow explicit digital fallback when --feedback-source=analog reads unavailable.",
+    )
+    parser.add_argument(
+        "--reset-between-modes",
+        action="store_true",
+        help="Call prepare_episode() (resets latches and Board 2 seq=0) when cycled mode changes.",
+    )
     parser.add_argument("--out", type=Path, default=Path("dual_board_v2_bench.jsonl"))
     parser.add_argument("--raw-framing", action="store_true", help="Disable CRC-16 line framing.")
     return parser.parse_args(argv)
@@ -1578,20 +1614,33 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
     if args.baud <= 0:
         raise SystemExit(f"FAIL-CLOSED: --baud must be > 0, got {args.baud}.")
+    if not math.isfinite(args.boot_wait_s) or args.boot_wait_s < 0.0:
+        raise SystemExit(f"FAIL-CLOSED: --boot-wait-s must be finite and >= 0.0, got {args.boot_wait_s!r}.")
     if not (0 <= args.seed <= 2_147_483_647):
         raise SystemExit(f"FAIL-CLOSED: --seed out of range [0, 2147483647], got {args.seed}.")
     if not (0 <= args.glucose_x100 <= 100_000):
         raise SystemExit(f"FAIL-CLOSED: --glucose-x100 out of range [0, 100000], got {args.glucose_x100}.")
+    modes = _parse_modes(str(args.modes))
+    try:
+        gcfg = GuardianConfig(
+            analog_settle_us=args.cfg_settle_us,
+            duty_tol_pct=args.duty_tol_pct,
+            ch_disagree_pct=args.ch_disagree_pct,
+            vref_mv=args.vref_mv,
+        )
+    except ProtocolError as exc:
+        raise SystemExit(f"FAIL-CLOSED: invalid GuardianConfig: {exc}") from exc
+    blind_guardian = not args.non_blind
 
     with contextlib.ExitStack() as stack:
-        ser1 = _PySerialLineTransport(p1, baud=args.baud)
+        ser1 = _PySerialLineTransport(p1, baud=args.baud, boot_wait_s=args.boot_wait_s)
 
         def _safe_close(t: _PySerialLineTransport) -> None:
             with contextlib.suppress(Exception):
                 t.close()
 
         stack.callback(_safe_close, ser1)
-        ser2 = _PySerialLineTransport(p2, baud=args.baud)
+        ser2 = _PySerialLineTransport(p2, baud=args.baud, boot_wait_s=args.boot_wait_s)
         stack.callback(_safe_close, ser2)
 
         b1 = Board1Client(ser1, port=p1)
@@ -1611,13 +1660,50 @@ def main(argv: Sequence[str] | None = None) -> int:
                     f"Board 2 SELFTEST failed (analog_status={st.get('analog_status')!r}, "
                     f"overrange={st.get('overrange')!r}); aborting bench run."
                 )
-            coord.prepare_episode()
+            coord.prepare_episode(guardian_cfg=gcfg)
             args.out.parent.mkdir(parents=True, exist_ok=True)
-            with args.out.open("w", encoding="utf-8") as fh:
-                fh.write(json.dumps({"record_type": "provenance", "provenance": prov.to_dict()}) + "\n")
+            guardian_cfg_dict = {
+                "analog_settle_us": gcfg.analog_settle_us,
+                "duty_tol_pct": gcfg.duty_tol_pct,
+                "ch_disagree_pct": gcfg.ch_disagree_pct,
+                "vref_mv": gcfg.vref_mv,
+            }
+            with args.out.open("w", encoding="utf-8", newline="\n") as fh:
+                fh.write(
+                    json.dumps(
+                        {
+                            "record_type": "provenance",
+                            "provenance": prov.to_dict(),
+                            "modes": list(modes),
+                            "blind_guardian": blind_guardian,
+                            "guardian_cfg": guardian_cfg_dict,
+                            "sync_feedback": bool(args.sync_feedback),
+                            "feedback_source": args.feedback_source,
+                            "allow_digital_fallback": bool(args.allow_digital_fallback),
+                            "reset_between_modes": bool(args.reset_between_modes),
+                        }
+                    )
+                    + "\n"
+                )
+                prev_mode: int | None = None
                 for k in range(args.steps):
-                    rec = coord.execute_step(args.seed, k, args.glucose_x100, arm=1, mode=0, blind_guardian=True)
+                    mode = modes[k % len(modes)]
+                    if args.reset_between_modes and prev_mode is not None and mode != prev_mode:
+                        # Re-arm both boards (clears session_fault_latched and resets Board 2 seq=0).
+                        coord.prepare_episode(guardian_cfg=gcfg)
+                    rec = coord.execute_step(
+                        args.seed,
+                        k,
+                        args.glucose_x100,
+                        arm=1,
+                        mode=mode,
+                        blind_guardian=blind_guardian,
+                        sync_feedback=bool(args.sync_feedback),
+                        feedback_source=args.feedback_source,
+                        allow_digital_fallback=bool(args.allow_digital_fallback),
+                    )
                     fh.write(json.dumps({"record_type": "step", **rec}) + "\n")
+                    prev_mode = mode
         finally:
             with contextlib.suppress(Exception):
                 b1.off()

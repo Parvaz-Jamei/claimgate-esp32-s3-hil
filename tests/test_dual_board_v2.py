@@ -604,3 +604,77 @@ def test_second_audit_fixes_fallback_selftest_and_blind_edges(
     assert not out_file.exists()
     assert "b1_off" in events
     assert "close_COM14" in events and "close_COM15" in events
+
+
+def test_dual_board_cli_new_flags_and_fail_closed_validation(
+    monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    import json as _json
+
+    import hil_study.dual_board_v2 as db_mod
+
+    def _boom_serial(*_args, **_kwargs) -> None:
+        raise AssertionError("Serial transport must not be opened on invalid CLI args.")
+
+    monkeypatch.setattr(db_mod, "_PySerialLineTransport", _boom_serial)
+    with pytest.raises(SystemExit, match="--modes"):
+        main(["--port-board1", "COM14", "--port-board2", "COM15", "--modes", "4"])
+    with pytest.raises(SystemExit, match="GuardianConfig"):
+        main(["--port-board1", "COM14", "--port-board2", "COM15", "--cfg-settle-us", "100"])
+
+    shared_sim = PhysicsDualBoardSim()
+    seen_boot_waits: list[float] = []
+    out_file = tmp_path / "dual_flags.jsonl"
+
+    class _SharedFakeSerial:
+        def __init__(self, port: str, *, baud: int = 115200, timeout_s: float = 2.0, boot_wait_s: float = 2.0) -> None:
+            seen_boot_waits.append(boot_wait_s)
+            self.inner = shared_sim.t1 if port == "COM14" else shared_sim.t2
+
+        def send_line(self, cmd: str) -> str:
+            return self.inner.send_line(cmd)
+
+        def close(self) -> None:
+            return None
+
+    monkeypatch.setattr(db_mod, "_PySerialLineTransport", _SharedFakeSerial)
+    rc = main(
+        [
+            "--port-board1",
+            "COM14",
+            "--port-board2",
+            "COM15",
+            "--steps",
+            "4",
+            "--modes",
+            "0,1,2,3",
+            "--non-blind",
+            "--cfg-settle-us",
+            "25000",
+            "--boot-wait-s",
+            "0.0",
+            "--sync-feedback",
+            "--feedback-source",
+            "analog",
+            "--out",
+            str(out_file),
+        ]
+    )
+    assert rc == 0
+    assert seen_boot_waits == [0.0, 0.0]
+
+    lines = [_json.loads(ln) for ln in out_file.read_text(encoding="utf-8").splitlines()]
+    assert len(lines) == 5
+    hdr = lines[0]
+    assert hdr["record_type"] == "provenance"
+    assert hdr["modes"] == [0, 1, 2, 3]
+    assert hdr["blind_guardian"] is False
+    assert hdr["guardian_cfg"]["analog_settle_us"] == 25000
+    assert hdr["sync_feedback"] is True
+    assert hdr["feedback_source"] == "analog"
+
+    steps = lines[1:]
+    assert [s["oracle_mode"] for s in steps] == [0, 1, 2, 3]
+    assert all(s["blind_guardian"] is False for s in steps)
+    assert all(s["board2"]["settle_us"] == 25000 for s in steps)
+    assert all(s["actual_feedback_source"] == "analog" for s in steps)

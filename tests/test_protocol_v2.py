@@ -70,6 +70,12 @@ def test_protocol_v2_full_roundtrip_crc16_and_provenance() -> None:
     wdt = client.wdt_test()
     assert wdt["ok"] is True
     assert wdt["cmd"] == "WDT_TEST"
+    assert client.crc16_enabled is False
+    assert client.reset_done is False
+    assert client.ctrl_configured is False
+    assert client.last_analog_settle_us is None
+    client.set_frame_mode("CRC16")
+    assert client.crc16_enabled is True
 
     rst = client.reset()
     assert rst["session_fault_latched"] is False
