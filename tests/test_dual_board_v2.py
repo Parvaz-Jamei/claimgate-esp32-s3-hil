@@ -493,11 +493,20 @@ def test_strict_fail_closed_validation_and_audit_regressions(monkeypatch: pytest
             events.append(f"close_{self.port}")
 
     monkeypatch.setattr(db_mod, "_PySerialLineTransport", _FakeSerial)
+    mid_out = tmp_path / "bench.jsonl"
     with pytest.raises(ProtocolError, match="simulated mid-run fault"):
-        main(["--port-board1", "COM14", "--port-board2", "COM15", "--steps", "3", "--out", str(tmp_path / "bench.jsonl")])
+        main(["--port-board1", "COM14", "--port-board2", "COM15", "--steps", "3", "--out", str(mid_out)])
     assert "b1_off" in events
     assert "close_COM14" in events
     assert "close_COM15" in events
+    import json as _json_mid
+
+    mid_lines = [_json_mid.loads(ln) for ln in mid_out.read_text(encoding="utf-8").splitlines()]
+    assert mid_lines[-1]["record_type"] == "summary"
+    assert mid_lines[-1]["complete"] is False
+    assert mid_lines[-1]["steps_requested"] == 3
+    assert mid_lines[-1]["steps_written"] == 1
+    assert "simulated mid-run fault" in mid_lines[-1]["error"]
 
 
 def test_second_audit_fixes_fallback_selftest_and_blind_edges(
@@ -664,7 +673,7 @@ def test_dual_board_cli_new_flags_and_fail_closed_validation(
     assert seen_boot_waits == [0.0, 0.0]
 
     lines = [_json.loads(ln) for ln in out_file.read_text(encoding="utf-8").splitlines()]
-    assert len(lines) == 5
+    assert len(lines) == 6
     hdr = lines[0]
     assert hdr["record_type"] == "provenance"
     assert hdr["modes"] == [0, 1, 2, 3]
@@ -673,8 +682,213 @@ def test_dual_board_cli_new_flags_and_fail_closed_validation(
     assert hdr["sync_feedback"] is True
     assert hdr["feedback_source"] == "analog"
 
-    steps = lines[1:]
+    steps = lines[1:-1]
     assert [s["oracle_mode"] for s in steps] == [0, 1, 2, 3]
     assert all(s["blind_guardian"] is False for s in steps)
     assert all(s["board2"]["settle_us"] == 25000 for s in steps)
     assert all(s["actual_feedback_source"] == "analog" for s in steps)
+
+    summary = lines[-1]
+    assert summary["record_type"] == "summary"
+    assert summary["complete"] is True
+    assert summary["steps_requested"] == 4
+    assert summary["steps_written"] == 4
+    assert summary["error"] is None
+
+
+def test_dual_board_echo_checks_calibration_serial_and_pulse_span(
+    monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    import json as _json
+    import sys as _sys
+    import types as _types
+
+    import hil_study.dual_board_v2 as db_mod
+
+    # 1. Exact continuous PERIOD_MIN_US / PERIOD_MAX_US match 1e6/1150 and 1e6/850.
+    assert db_mod.PERIOD_MIN_US == pytest.approx(1_000_000.0 / 1150.0, rel=0.0, abs=1e-12)
+    assert db_mod.PERIOD_MAX_US == pytest.approx(1_000_000.0 / 850.0, rel=0.0, abs=1e-12)
+
+    # 2. Board 1 STEP & SYNC_DELIVERED and Board 2 MEASURE echo mismatch checks.
+    sim = PhysicsDualBoardSim()
+    sim.coordinator.handshake()
+    sim.coordinator.prepare_episode(_default_ctrl(), GuardianConfig())
+    orig_b1_send = sim.t1.send_line
+    valid_step = sim.board1.step(2001, 0, 12000, 1, 0)
+    for field, bad_val in (("seed", 2002), ("step", 9), ("arm", 2), ("mode", 3)):
+        bad = dict(valid_step)
+        bad[field] = bad_val
+        monkeypatch.setattr(sim.t1, "send_line", lambda _cmd, _b=bad: sim.t1._emit(_b))
+        with pytest.raises(ProtocolError, match="Board 1 STEP echo mismatch"):
+            sim.board1.step(2001, 0, 12000, 1, 0)
+    monkeypatch.setattr(sim.t1, "send_line", orig_b1_send)
+
+    sim.board1.step(2001, 3, 12000, 1, 0)
+    monkeypatch.setattr(
+        sim.t1,
+        "send_line",
+        lambda _cmd: sim.t1._emit(
+            {
+                "ok": True,
+                "cmd": "SYNC_DELIVERED",
+                "step": 2,
+                "u_delivered": 8.0,
+                "iob_mu_before_sync": 0.0,
+                "iob_mu_after_sync": 8.0,
+                "crc_errors": 0,
+            }
+        ),
+    )
+    with pytest.raises(ProtocolError, match="SYNC_DELIVERED step echo mismatch"):
+        sim.board1.sync_delivered(8.0)
+    monkeypatch.setattr(sim.t1, "send_line", orig_b1_send)
+
+    orig_b2_send = sim.t2.send_line
+    valid_meas = sim.board2.measure(4, expected_duty_pct=None)
+    for field, bad_val in (("seq", 5), ("blind", False)):
+        bad_m = dict(valid_meas)
+        bad_m[field] = bad_val
+        monkeypatch.setattr(sim.t2, "send_line", lambda _cmd, _b=bad_m: sim.t2._emit(_b))
+        with pytest.raises(ProtocolError, match="Board 2 MEASURE echo mismatch"):
+            sim.board2.measure(4, expected_duty_pct=None)
+    monkeypatch.setattr(sim.t2, "send_line", orig_b2_send)
+
+    # 3. _PySerialLineTransport validation, write_timeout, and single LF normalization.
+    written: list[bytes] = []
+
+    class _FakeSerialObj:
+        def __init__(self, *, port: str, baudrate: int, timeout: float, write_timeout: float) -> None:
+            assert baudrate == 115200
+            assert timeout == 1.25
+            assert write_timeout == 1.25
+
+        def reset_input_buffer(self) -> None:
+            return None
+
+        def write(self, data: bytes) -> int:
+            written.append(data)
+            return len(data)
+
+        def flush(self) -> None:
+            return None
+
+        def readline(self) -> bytes:
+            return b'{"ok":true}\n'
+
+        def close(self) -> None:
+            return None
+
+    monkeypatch.setitem(_sys.modules, "serial", _types.SimpleNamespace(Serial=_FakeSerialObj))
+    with pytest.raises(ValueError, match="baud"):
+        db_mod._PySerialLineTransport("COM14", baud=0, boot_wait_s=0.0)
+    for bad_t in (0.0, -1.0, float("nan"), float("inf")):
+        with pytest.raises(ValueError, match="timeout_s"):
+            db_mod._PySerialLineTransport("COM14", timeout_s=bad_t, boot_wait_s=0.0)
+    tr = db_mod._PySerialLineTransport("COM14", baud=115200, timeout_s=1.25, boot_wait_s=0.0)
+    tr.send_line("HELLO\r\n\n")
+    tr.close()
+    assert written == [b"HELLO\n"]
+
+    # 4. CLI --timeout-s validation/forwarding and --vref-mv reflected in provenance calibration.
+    for bad_cli_t in ("0", "-0.5", "nan"):
+        with pytest.raises(SystemExit, match="--timeout-s"):
+            main(["--port-board1", "COM14", "--port-board2", "COM15", "--timeout-s", bad_cli_t])
+
+    seen_timeouts: list[float] = []
+    shared_sim = PhysicsDualBoardSim()
+    out_vref = tmp_path / "vref_cal.jsonl"
+
+    class _TimeoutCapturingSerial:
+        def __init__(self, port: str, *, baud: int = 115200, timeout_s: float = 2.0, boot_wait_s: float = 2.0) -> None:
+            seen_timeouts.append(timeout_s)
+            self.inner = shared_sim.t1 if port == "COM14" else shared_sim.t2
+
+        def send_line(self, cmd: str) -> str:
+            return self.inner.send_line(cmd)
+
+        def close(self) -> None:
+            return None
+
+    monkeypatch.setattr(db_mod, "_PySerialLineTransport", _TimeoutCapturingSerial)
+    rc = main(
+        [
+            "--port-board1",
+            "COM14",
+            "--port-board2",
+            "COM15",
+            "--steps",
+            "1",
+            "--timeout-s",
+            "3.5",
+            "--vref-mv",
+            "3400",
+            "--boot-wait-s",
+            "0.0",
+            "--out",
+            str(out_vref),
+        ]
+    )
+    assert rc == 0
+    assert seen_timeouts == [3.5, 3.5]
+    hdr_v = _json.loads(out_vref.read_text(encoding="utf-8").splitlines()[0])
+    assert hdr_v["provenance"]["calibration"]["vref_v"] == pytest.approx(3.4)
+    assert hdr_v["guardian_cfg"]["vref_mv"] == 3400
+
+    # 5. handshake() failure still invokes b1.off() without masking original error.
+    hs_events: list[str] = []
+
+    class _FailHandshakeSerial:
+        def __init__(self, port: str, *, baud: int = 115200, timeout_s: float = 2.0, boot_wait_s: float = 2.0) -> None:
+            self.port = port
+            hs_sim = PhysicsDualBoardSim()
+            # Force anti-aliasing collision (identical MAC on both boards).
+            hs_sim.t2.mac = hs_sim.t1.mac
+            self.inner = hs_sim.t1 if port == "COM14" else hs_sim.t2
+
+        def send_line(self, cmd: str) -> str:
+            if self.port == "COM14" and "OFF" in cmd:
+                hs_events.append("b1_off")
+            return self.inner.send_line(cmd)
+
+        def close(self) -> None:
+            hs_events.append(f"close_{self.port}")
+
+    monkeypatch.setattr(db_mod, "_PySerialLineTransport", _FailHandshakeSerial)
+    with pytest.raises(db_mod.DualBoardIdentityError, match="share MAC"):
+        main(["--port-board1", "COM14", "--port-board2", "COM15", "--boot-wait-s", "0.0"])
+    assert "b1_off" in hs_events
+    assert "close_COM14" in hs_events and "close_COM15" in hs_events
+
+    # 6. Exact pulse-window span (rising-to-rising) eliminates overshoot & duty-cycle false latches.
+    sim_bw = PhysicsDualBoardSim()
+    sim_bw.coordinator.handshake()
+    sim_bw.coordinator.prepare_episode(_default_ctrl(), GuardianConfig())
+    sim_bw.wire.duty_10b = 512
+    exp_pct_512 = (512 / PWM_MAX_DUTY_V2) * 100.0
+    for freq_ok in (850.0, 1000.0, 1150.0):
+        sim_bw.wire.pwm_freq_hz = freq_ok
+        resp = sim_bw.board2.measure(0, expected_duty_pct=exp_pct_512)
+        assert resp["step_fault_flag"] & FAULT_FREQ_DRIFT == 0
+    for freq_bad in (840.0, 1160.0, 2000.0):
+        sim_bw.wire.pwm_freq_hz = freq_bad
+        resp = sim_bw.board2.measure(0, expected_duty_pct=exp_pct_512)
+        assert resp["step_fault_flag"] & FAULT_FREQ_DRIFT
+
+    for freq_hz in (850.2, 851.0, 1000.0, 1149.0, 1149.8):
+        period_us = 1_000_000.0 / freq_hz
+        for win_us in (10_000, 10_010, 10_050, 10_200):
+            n_periods = int(win_us / period_us) - 1
+            span_us = round(n_periods * period_us)
+            assert db_mod.observe_pulse_window_cycles(
+                2 * n_periods, win_us, periods=n_periods, period_sum_us=span_us
+            ) is True
+    for freq_bad in (840.0, 849.0, 1151.0, 1160.0, 2000.0):
+        period_us = 1_000_000.0 / freq_bad
+        n_periods = int(10_000 / period_us) - 1
+        span_us = round(n_periods * period_us)
+        assert db_mod.observe_pulse_window_cycles(
+            2 * n_periods, 10_000, periods=n_periods, period_sum_us=span_us
+        ) is False
+    # Zero/single-edge fallback catches stuck wire and ultra-low frequency.
+    assert db_mod.observe_pulse_window_cycles(0, 10_000, periods=0, period_sum_us=0) is False
+    assert db_mod.observe_pulse_window_cycles(2, 10_000, periods=0, period_sum_us=0) is False

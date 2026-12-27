@@ -90,8 +90,8 @@ MAX_GUARDIAN_VREF_MV = 3600
 
 GUARD_MIN_FREQ_HZ = 850.0
 GUARD_MAX_FREQ_HZ = 1150.0
-PERIOD_MIN_US = 870.0
-PERIOD_MAX_US = 1176.5
+PERIOD_MIN_US = 1_000_000.0 / 1150.0
+PERIOD_MAX_US = 1_000_000.0 / 850.0
 RAIL_MARGIN = 5
 ADS1115_LSB_V = 0.000125
 ADS1115_SPS = 860.0
@@ -126,6 +126,37 @@ def _require_finite_float(value: Any, name: str) -> float:
 
 def _reject_json_const(token: str) -> Any:
     raise ProtocolError(f"Non-standard JSON constant {token!r} rejected")
+
+
+def observe_pulse_window_cycles(
+    edges: int,
+    window_us: int,
+    *,
+    periods: int = 0,
+    period_sum_us: int = 0,
+    min_freq_hz: int = int(GUARD_MIN_FREQ_HZ),
+    max_freq_hz: int = int(GUARD_MAX_FREQ_HZ),
+) -> bool:
+    """Exact integer mirror of board2.ino ``observe_capture_window()``.
+
+    When >=1 complete rising-to-rising cycle is present, checks
+    ``min_freq_hz <= (periods * 1_000_000) / period_sum_us <= max_freq_hz``
+    using cross-multiplication (zero float rounding), matching
+    ``LoopbackGuard::observePulseWindow(2 * periods, period_sum_us, end_us)``.
+    Falls back to ``(edges, window_us)`` when ``periods == 0`` or
+    ``period_sum_us == 0``.
+    """
+    if periods >= 1 and period_sum_us > 0:
+        lhs = (2 * periods) * 1_000_000
+        span = period_sum_us
+    else:
+        if window_us <= 0:
+            return False
+        lhs = edges * 1_000_000
+        span = window_us
+    lo_bound = min_freq_hz * 2 * span
+    hi_bound = max_freq_hz * 2 * span
+    return lo_bound <= lhs <= hi_bound
 
 
 @dataclass(frozen=True, slots=True)
@@ -258,6 +289,7 @@ class Board1Client(_FramedSerialClient):
         self._reset_done = False
         self._ctrl_done = False
         self._pending_sync = False
+        self._pending_step_index: int | None = None
         self._hello_cache: dict[str, Any] | None = None
 
     def hello(self) -> dict[str, Any]:
@@ -307,6 +339,7 @@ class Board1Client(_FramedSerialClient):
             raise ProtocolError(f"Board 1 RESET unexpected response: {data}")
         self._reset_done = True
         self._pending_sync = False
+        self._pending_step_index = None
         return data
 
     def off(self) -> dict[str, Any]:
@@ -314,6 +347,7 @@ class Board1Client(_FramedSerialClient):
         if data.get("cmd") != "OFF":
             raise ProtocolError(f"Board 1 OFF unexpected response: {data}")
         self._pending_sync = False
+        self._pending_step_index = None
         return data
 
     def ctrl_reset(self) -> dict[str, Any]:
@@ -322,6 +356,7 @@ class Board1Client(_FramedSerialClient):
             raise ProtocolError(f"Board 1 CTRL RESET unexpected response: {data}")
         self._ctrl_done = True
         self._pending_sync = False
+        self._pending_step_index = None
         return data
 
     def ctrl(self, params: CtrlParamsV2) -> dict[str, Any]:
@@ -339,6 +374,7 @@ class Board1Client(_FramedSerialClient):
                 raise ProtocolError(f"Board 1 CTRL echo mismatch for {key}: {got_v} != {expected}")
         self._ctrl_done = True
         self._pending_sync = False
+        self._pending_step_index = None
         return data
 
     def step(
@@ -373,7 +409,17 @@ class Board1Client(_FramedSerialClient):
         data = self._send(cmd)
         if data.get("cmd") != "STEP" or data.get("role") != ROLE_BOARD1:
             raise ProtocolError(f"Board 1 STEP unexpected response: {data}")
+        echo_seed = _require_strict_int(data.get("seed"), "seed", min_v=0, max_v=2_147_483_647)
+        echo_step = _require_strict_int(data.get("step"), "step", min_v=0, max_v=MAX_STEP_INDEX_V2)
+        echo_arm = _require_strict_int(data.get("arm"), "arm", min_v=0, max_v=3)
+        echo_mode = _require_strict_int(data.get("mode"), "mode", min_v=0, max_v=3)
+        if (echo_seed, echo_step, echo_arm, echo_mode) != (seed, step_i, arm, mode):
+            raise ProtocolError(
+                f"Board 1 STEP echo mismatch: requested (seed={seed}, step={step_i}, arm={arm}, mode={mode}), "
+                f"got (seed={echo_seed}, step={echo_step}, arm={echo_arm}, mode={echo_mode})"
+            )
         self._pending_sync = True
+        self._pending_step_index = step_i
         return data
 
     def sync_delivered(self, u_delivered_mu_min: float) -> dict[str, Any]:
@@ -388,7 +434,13 @@ class Board1Client(_FramedSerialClient):
         data = self._send(f"SYNC_DELIVERED {u_x1000}")
         if data.get("cmd") != "SYNC_DELIVERED":
             raise ProtocolError(f"Board 1 SYNC_DELIVERED unexpected response: {data}")
+        echo_step = _require_strict_int(data.get("step"), "step", min_v=0, max_v=MAX_STEP_INDEX_V2)
+        if echo_step != self._pending_step_index:
+            raise ProtocolError(
+                f"Board 1 SYNC_DELIVERED step echo mismatch: expected {self._pending_step_index}, got {echo_step}"
+            )
         self._pending_sync = False
+        self._pending_step_index = None
         return data
 
 
@@ -521,6 +573,16 @@ class Board2GuardianClient(_FramedSerialClient):
             raise ProtocolError(f"Board 2 MEASURE unexpected response: {data}")
         if "mode" in data or "fault_mode" in data:
             raise ProtocolError(f"Oracle leakage detected in Board 2 MEASURE payload: {data}")
+        echo_seq = _require_strict_int(data.get("seq"), "seq", min_v=0, max_v=2_147_483_647)
+        echo_blind = data.get("blind")
+        if type(echo_blind) is not bool:
+            raise ProtocolError(f"Board 2 MEASURE missing strict boolean 'blind': {data}")
+        req_blind = expected_duty_pct is None
+        if echo_seq != seq or echo_blind != req_blind:
+            raise ProtocolError(
+                f"Board 2 MEASURE echo mismatch: requested (seq={seq}, blind={req_blind}), "
+                f"got (seq={echo_seq}, blind={echo_blind})"
+            )
         return data
 
 
@@ -1516,20 +1578,30 @@ class _PySerialLineTransport:
     def __init__(self, port: str, *, baud: int = 115200, timeout_s: float = 2.0, boot_wait_s: float = 2.0) -> None:
         import serial  # type: ignore[import-not-found,import-untyped]
 
+        if baud <= 0:
+            raise ValueError(f"baud must be > 0, got {baud!r}")
+        if not math.isfinite(timeout_s) or timeout_s <= 0.0:
+            raise ValueError(f"timeout_s must be finite and > 0.0, got {timeout_s!r}")
         if boot_wait_s < 0.0 or not math.isfinite(boot_wait_s):
             raise ValueError(f"boot_wait_s must be finite and >= 0.0, got {boot_wait_s!r}")
-        self._ser = serial.Serial(port=port, baudrate=baud, timeout=timeout_s)
+        self._ser = serial.Serial(
+            port=port,
+            baudrate=baud,
+            timeout=timeout_s,
+            write_timeout=timeout_s,
+        )
         # ESP32-S3 USB-UART DTR/RTS reset + ROM bootloader + setup() takes ~0.6-1.8 s.
         if boot_wait_s > 0.0:
             time.sleep(boot_wait_s)
         self._ser.reset_input_buffer()
 
     def send_line(self, cmd: str) -> str:
-        self._ser.write((cmd + "\n").encode("utf-8"))
+        wire = cmd.rstrip("\r\n") + "\n"
+        self._ser.write(wire.encode("utf-8"))
         self._ser.flush()
         line = self._ser.readline().decode("utf-8", errors="replace").strip()
         if not line:
-            raise ProtocolError(f"Serial timeout waiting for response to {cmd!r}")
+            raise ProtocolError(f"Serial timeout waiting for response to {cmd.strip()!r}")
         return line
 
     def close(self) -> None:
@@ -1563,6 +1635,7 @@ def _parse_cli_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--port-board1", required=False, default="", help="Serial port for Board 1 (DUT).")
     parser.add_argument("--port-board2", required=False, default="", help="Serial port for Board 2 (Guardian).")
     parser.add_argument("--baud", type=int, default=115200)
+    parser.add_argument("--timeout-s", type=float, default=2.0)
     parser.add_argument("--boot-wait-s", type=float, default=2.0)
     parser.add_argument("--replicate-id", default="bench_rep01")
     parser.add_argument("--steps", type=int, default=10)
@@ -1614,6 +1687,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
     if args.baud <= 0:
         raise SystemExit(f"FAIL-CLOSED: --baud must be > 0, got {args.baud}.")
+    if not math.isfinite(args.timeout_s) or args.timeout_s <= 0.0:
+        raise SystemExit(f"FAIL-CLOSED: --timeout-s must be finite and > 0.0, got {args.timeout_s!r}.")
     if not math.isfinite(args.boot_wait_s) or args.boot_wait_s < 0.0:
         raise SystemExit(f"FAIL-CLOSED: --boot-wait-s must be finite and >= 0.0, got {args.boot_wait_s!r}.")
     if not (0 <= args.seed <= 2_147_483_647):
@@ -1633,14 +1708,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     blind_guardian = not args.non_blind
 
     with contextlib.ExitStack() as stack:
-        ser1 = _PySerialLineTransport(p1, baud=args.baud, boot_wait_s=args.boot_wait_s)
+        ser1 = _PySerialLineTransport(p1, baud=args.baud, timeout_s=args.timeout_s, boot_wait_s=args.boot_wait_s)
 
         def _safe_close(t: _PySerialLineTransport) -> None:
             with contextlib.suppress(Exception):
                 t.close()
 
         stack.callback(_safe_close, ser1)
-        ser2 = _PySerialLineTransport(p2, baud=args.baud, boot_wait_s=args.boot_wait_s)
+        ser2 = _PySerialLineTransport(p2, baud=args.baud, timeout_s=args.timeout_s, boot_wait_s=args.boot_wait_s)
         stack.callback(_safe_close, ser2)
 
         b1 = Board1Client(ser1, port=p1)
@@ -1649,11 +1724,17 @@ def main(argv: Sequence[str] | None = None) -> int:
             b1,
             b2,
             replicate_id=args.replicate_id,
+            calibration=AnalogCalibration(
+                adc_slope_v_per_count=ADS1115_LSB_V,
+                adc_intercept_v=0.0,
+                vref_v=gcfg.vref_mv / 1000.0,
+                rc_tau_ms=10.0,
+            ),
             bench_executed=True,
             status_tag="BENCH_EXECUTED",
         )
-        prov = coord.handshake(use_crc16=not args.raw_framing)
         try:
+            prov = coord.handshake(use_crc16=not args.raw_framing)
             st = b2.selftest()
             if st.get("pass") is not True:
                 raise ProtocolError(
@@ -1685,25 +1766,51 @@ def main(argv: Sequence[str] | None = None) -> int:
                     )
                     + "\n"
                 )
+                fh.flush()
+                steps_written = 0
+                run_error: str | None = None
                 prev_mode: int | None = None
-                for k in range(args.steps):
-                    mode = modes[k % len(modes)]
-                    if args.reset_between_modes and prev_mode is not None and mode != prev_mode:
-                        # Re-arm both boards (clears session_fault_latched and resets Board 2 seq=0).
-                        coord.prepare_episode(guardian_cfg=gcfg)
-                    rec = coord.execute_step(
-                        args.seed,
-                        k,
-                        args.glucose_x100,
-                        arm=1,
-                        mode=mode,
-                        blind_guardian=blind_guardian,
-                        sync_feedback=bool(args.sync_feedback),
-                        feedback_source=args.feedback_source,
-                        allow_digital_fallback=bool(args.allow_digital_fallback),
+                try:
+                    for k in range(args.steps):
+                        mode = modes[k % len(modes)]
+                        if args.reset_between_modes and prev_mode is not None and mode != prev_mode:
+                            # Re-arm both boards (clears session_fault_latched and resets Board 2 seq=0).
+                            coord.prepare_episode(guardian_cfg=gcfg)
+                        rec = coord.execute_step(
+                            args.seed,
+                            k,
+                            args.glucose_x100,
+                            arm=1,
+                            mode=mode,
+                            blind_guardian=blind_guardian,
+                            sync_feedback=bool(args.sync_feedback),
+                            feedback_source=args.feedback_source,
+                            allow_digital_fallback=bool(args.allow_digital_fallback),
+                        )
+                        fh.write(json.dumps({"record_type": "step", **rec}) + "\n")
+                        fh.flush()
+                        steps_written += 1
+                        prev_mode = mode
+                except BaseException as exc:
+                    run_error = f"{type(exc).__name__}: {exc}"
+                    raise
+                finally:
+                    fh.write(
+                        json.dumps(
+                            {
+                                "record_type": "summary",
+                                "bench_executed": True,
+                                "status_tag": "BENCH_EXECUTED",
+                                "transport_mode": "pwm_rc_ads1115",
+                                "complete": run_error is None,
+                                "steps_requested": int(args.steps),
+                                "steps_written": steps_written,
+                                "error": run_error,
+                            }
+                        )
+                        + "\n"
                     )
-                    fh.write(json.dumps({"record_type": "step", **rec}) + "\n")
-                    prev_mode = mode
+                    fh.flush()
         finally:
             with contextlib.suppress(Exception):
                 b1.off()

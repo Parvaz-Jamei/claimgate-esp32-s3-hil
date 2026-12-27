@@ -232,8 +232,8 @@ def guard_check_step(
     level_samples: Sequence[int] | None = None,
     *,
     duty_tol_pp: float = DUTY_TOLERANCE_PP,
-    min_freq_hz: float = 950.0,
-    max_freq_hz: float = 1050.0,
+    min_freq_hz: float = 850.0,
+    max_freq_hz: float = 1150.0,
     rail_margin: int = 5,
 ) -> tuple[bool, bool]:
     """Evaluate per-step fault detection matching firmware v2 semantics.

@@ -80,6 +80,10 @@ class ProtocolError(RuntimeError):
     """Raised when host-to-firmware v2 validation or framing fails."""
 
 
+def _reject_json_const(token: str) -> Any:
+    raise ProtocolError(f"Non-standard JSON constant {token!r} rejected.")
+
+
 class ProtocolOrderError(ProtocolError):
     """Raised when commands violate the required ``RESET -> CTRL -> STEP`` order."""
 
@@ -292,7 +296,7 @@ class HilV2Client:
         else:
             text = raw_line.strip()
         try:
-            decoded = json.loads(text)
+            decoded = json.loads(text, parse_constant=_reject_json_const)
         except json.JSONDecodeError as exc:
             raise ProtocolError(f"Invalid JSON from firmware v2: {exc.msg}") from exc
         if not isinstance(decoded, dict):
@@ -554,13 +558,22 @@ class HilV2Client:
             cmd = f"STEP {seed_i} {step_i} {g_i} {arm_i} {mode_i}"
 
         msg = self._transact(cmd, expected_cmd="STEP")
+        echo_seed = _require_strict_int("seed", _require_key(msg, "seed"), minimum=0, maximum=2_147_483_647)
+        echo_step = _require_strict_int("step", _require_key(msg, "step"), minimum=0, maximum=MAX_STEP_INDEX_V2)
+        echo_arm = _require_strict_int("arm", _require_key(msg, "arm"), minimum=0, maximum=3)
+        echo_mode = _require_strict_int("mode", _require_key(msg, "mode"), minimum=0, maximum=3)
+        if (echo_seed, echo_step, echo_arm, echo_mode) != (seed_i, step_i, arm_i, mode_i):
+            raise ProtocolError(
+                f"STEP echo mismatch: requested (seed={seed_i}, step={step_i}, arm={arm_i}, mode={mode_i}), "
+                f"got (seed={echo_seed}, step={echo_step}, arm={echo_arm}, mode={echo_mode})."
+            )
         return {
             "ok": True,
             "cmd": "STEP",
-            "seed": _require_strict_int("seed", _require_key(msg, "seed"), minimum=0),
-            "step": _require_strict_int("step", _require_key(msg, "step"), minimum=0, maximum=MAX_STEP_INDEX_V2),
-            "arm": _require_strict_int("arm", _require_key(msg, "arm"), minimum=0, maximum=3),
-            "mode": _require_strict_int("mode", _require_key(msg, "mode"), minimum=0, maximum=3),
+            "seed": echo_seed,
+            "step": echo_step,
+            "arm": echo_arm,
+            "mode": echo_mode,
             "u_cmd": _require_finite_float("u_cmd", _require_key(msg, "u_cmd"), minimum=0.0),
             "u_drive": _require_finite_float("u_drive", _require_key(msg, "u_drive"), minimum=0.0),
             "u_eff": _require_finite_float("u_eff", _require_key(msg, "u_eff"), minimum=0.0),

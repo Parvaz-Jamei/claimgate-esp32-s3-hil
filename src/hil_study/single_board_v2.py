@@ -72,7 +72,12 @@ class _SingleBoardSerialTransport:
             raise ValueError(f"timeout_s must be finite and > 0.0, got {timeout_s!r}")
         if not math.isfinite(boot_wait_s) or boot_wait_s < 0.0:
             raise ValueError(f"boot_wait_s must be finite and >= 0.0, got {boot_wait_s!r}")
-        self._ser = serial.Serial(port=port, baudrate=baud, timeout=timeout_s)
+        self._ser = serial.Serial(
+            port=port,
+            baudrate=baud,
+            timeout=timeout_s,
+            write_timeout=timeout_s,
+        )
         # ESP32-S3 USB-UART DTR/RTS reset + ROM bootloader chatter + setup() takes ~0.6-1.8 s.
         if boot_wait_s > 0.0:
             time.sleep(boot_wait_s)
@@ -210,26 +215,52 @@ def main(argv: Sequence[str] | None = None) -> int:
                     )
                     + "\n"
                 )
+                fh.flush()
+                steps_written = 0
+                run_error: str | None = None
                 prev_mode: int | None = None
-                for k in range(args.steps):
-                    mode = modes[k % len(modes)]
-                    if args.reset_between_modes and prev_mode is not None and mode != prev_mode:
-                        client.reset()
-                        _configure_default_ctrl(client)
-                    rec = client.step(args.seed, k, args.glucose_x100, arm=1, mode=mode)
+                try:
+                    for k in range(args.steps):
+                        mode = modes[k % len(modes)]
+                        if args.reset_between_modes and prev_mode is not None and mode != prev_mode:
+                            client.reset()
+                            _configure_default_ctrl(client)
+                        rec = client.step(args.seed, k, args.glucose_x100, arm=1, mode=mode)
+                        fh.write(
+                            json.dumps(
+                                {
+                                    "record_type": "step",
+                                    "bench_executed": True,
+                                    "status_tag": "BENCH_EXECUTED",
+                                    "transport_mode": "single_board_pwm",
+                                    **rec,
+                                }
+                            )
+                            + "\n"
+                        )
+                        fh.flush()
+                        steps_written += 1
+                        prev_mode = mode
+                except BaseException as exc:
+                    run_error = f"{type(exc).__name__}: {exc}"
+                    raise
+                finally:
                     fh.write(
                         json.dumps(
                             {
-                                "record_type": "step",
+                                "record_type": "summary",
                                 "bench_executed": True,
                                 "status_tag": "BENCH_EXECUTED",
                                 "transport_mode": "single_board_pwm",
-                                **rec,
+                                "complete": run_error is None,
+                                "steps_requested": int(args.steps),
+                                "steps_written": steps_written,
+                                "error": run_error,
                             }
                         )
                         + "\n"
                     )
-                    prev_mode = mode
+                    fh.flush()
         finally:
             with contextlib.suppress(Exception):
                 client.reset()

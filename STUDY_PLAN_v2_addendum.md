@@ -3,7 +3,17 @@
 **Addendum ID:** `claimgate-esp32-s3-hil-v2-addendum-01`  
 **Date Locked:** `2026-12-27`  
 **Status:** **Prospectively locked before any physical `single_board_pwm` v2 or `dual_board` hardware run (`NOT_RUN` for both rigs).**  
-**Purpose:** Lock secondary metrology, method-agreement, safety-traceability, drift-comparator, physical-replicate, and publication-consolidation specifications **before** attaching physical ESP32-S3 hardware or inspecting any bench outcome.
+**Purpose:** Lock the **Verification of Fault-Free Claims** framework — unifying zero-numerator rate bounds, equivalence bounds, detectability curves, physical metrology floors, and independent dual-MCU checking — **before** attaching physical ESP32-S3 hardware or inspecting any bench outcome.
+
+**Primary Question:** *When a verifier reports zero faults, how small a fault could have slipped past it, and what is the rigorous upper bound on undetected fault rate?*
+
+| Verification Pillar | Core Question Answered | Method / Metric | Placement |
+|---|---|---|---|
+| **1. Zero-Numerator Rate Bound (`0/N`)** | How high could the true undetected fault rate still be after `0` misses? | Exact one-sided Clopper-Pearson (`1 - α^(1/N)`, Clopper & Pearson, 1934) with `Rule of Three` caveat (`Hanley & Lippman-Hand, 1983`), `N_eff` (`Bayley & Hammersley, 1946`; Kish `DEFF`), and session-level bounds across `R_single = 3`, `R_dual = 3` | Summary in **Main Text**; full `N_eff` & cluster tables in **Supplement** |
+| **2. Equivalence (`TOST`)** | Are nominal clean residuals practically equivalent within pre-locked margins? | Two One-Sided Tests (`TOST`) locked in parent `STUDY_PLAN_v2.md` (unchanged Family A/B endpoints) | Parent protocol (**Main Text** summary) |
+| **3. Detectability Frontier (`MDF` / `POD(δ)`)** | How small a fault magnitude `δ` slips past the verifier? | Signal-response `POD(δ)` curve, `MDF_90` (`a_90/95` engineering inspiration from `MIL-HDBK-1823A`; Berens, 1989), and asymmetric steady-state blind bands | Summary in **Main Text**; full `POD(δ)` sweep in **Supplement** |
+| **4. Physical Noise & Bias Floor (`U_GUM`)** | What measurement uncertainty & systematic rail mismatch mask small faults? | GUM budget (`JCGM 100:2008`, `k = 2.0`) + non-ratiometric `ADS1115` `V_3V3_B1` / `vref_mv` mismatch & clamping model | Summary (`u_c`, `U`, `Vref` rule) in **Main Text**; full table in **Supplement** |
+| **5. Dual-MCU Guardian, `McNemar` & `CUSUM`** | Does independent dual-channel sensing catch RC-masked and drifting faults? | Physically split `Board 2` Guardian, exact two-sided `McNemar` (`1947`, `α = 0.05`), and two-sided tabular `CUSUM` (`Page, 1954`) with AR(1) `ARL_0` check (`Johnson & Bagshaw, 1974`) | `McNemar` summary & provenance in **Main Text**; `CUSUM`, `Passing-Bablok/Deming`, & `STPA` in **Supplement** |
 
 > **Scope & Safety Disclaimer:** Engineering inspiration only — this addendum and its companion bench studies are **not** clinical validation, medical device certification, SaMD/SiMD/IVD evaluation, FDA clearance, CE mark, IEC 62304 / IEC 60601-1-10 compliance, or ASME V&V 40 certification.
 
@@ -17,7 +27,7 @@ All parent protocols, firmware commits, archived baselines, and engine versions 
 |---|---|---|---|
 | `STUDY_PLAN_v2.md` | `claimgate-esp32-s3-hil/STUDY_PLAN_v2.md` (`15,206` LF bytes) | `541457f170a683785a87f5b119a727c266fe9186a5862a7ed70b1487055a58e3` | Untouched (verified directly) |
 | Single-board / combined firmware v2 | `firmware/esp32s3_hil_v2/esp32s3_hil_v2.ino` | Commit `bf1cdf4` | Untouched (`NOT_RUN` on bench) |
-| Split dual-board firmware pair | `firmware/esp32s3_hil_v2_dual_board1/esp32s3_hil_v2_dual_board1.ino` + `firmware/esp32s3_hil_v2_dual_board2/esp32s3_hil_v2_dual_board2.ino` | Commit `33fb660` | Untouched (`NOT_RUN` on bench) |
+| Split dual-board firmware pair | `firmware/esp32s3_hil_v2_dual_board1/esp32s3_hil_v2_dual_board1.ino` (`33fb660`, untouched) + `firmware/esp32s3_hil_v2_dual_board2/esp32s3_hil_v2_dual_board2.ino` (updated post-`33fb660` w/ exact `1e6/1150, 1e6/850` period bounds & rising-to-rising cycle span `observe_capture_window`) | `board1` @ `33fb660`; `board2` hardened head | Ready to flash (`NOT_RUN` on bench) |
 | Archived `v6` baseline | `STUDY_PLAN.md` (`firmware/esp32s3_hil/` `854e464d`), Zenodo `10.5281/zenodo.25585554` | `STUDY_PLAN.md` LF SHA-256 `66b769321127cf8753b3049a5d385a706dff79017a885651948045fe9202247a` | Strictly immutable |
 | ClaimGate auditing engine | `codontrace-genesis` | Commit `110def23` (locked parent reference) | Strictly immutable |
 
@@ -31,6 +41,7 @@ All parent protocols, firmware commits, archived baselines, and engine versions 
 | STPA hazard-to-test traceability (Leveson, 2011) | Systems-safety traceability | **Supplement** | No |
 | Two-sided tabular CUSUM (Page, 1954) | Secondary drift comparator | **Supplement** | No |
 | Multi-replicate & component-swap protocol (`R = 3`) | Hardware reproducibility | Summary & provenance table in **Main Text**; per-session JSONL summaries in **Supplement** | No |
+| Zero-numerator bounds (`0/N`, `N_eff`, cluster Clopper-Pearson) & `MDF`/`POD(δ)` | Fault-free claim verification | Summary (`0/3 ≤ 63.2%`, `MDF_90`, blind bands) in **Main Text**; full tables in **Supplement** | No |
 
 ---
 
@@ -52,11 +63,25 @@ Uncertainty in reconstructed actuator duty cycle (`duty_measured_pct`, `%` / per
 | `C1` (RC shunt capacitor) | `1 µF` | `±10%` ceramic / `±5%` film (or LCR accuracy if measured) | Rectangular (`sqrt(3)`) | `a / sqrt(3)` | Record dielectric type honestly |
 | `R_prot` (GPIO1 protection resistor) | `1 kΩ` | `±5%` (or multimeter accuracy if measured) | Rectangular (`sqrt(3)`) | `a / sqrt(3)` | Affects digital loading/edge margin |
 | `ADS1115` LSB quantization | `0.125 mV/LSB` (`±4.096 V` PGA) | `±0.5 LSB` (`±0.0625 mV`) | Rectangular (`sqrt(3)`) | `0.125 mV / sqrt(12)` | Equivalent to `0.0625 mV / sqrt(3)` |
-| `Vref` (`V_3V3_B1` / `V_3V3_B2`) | `3.3 V` ESP32-S3 LDO rail | `±1.5%` LDO spec (or meter accuracy if measured) | Rectangular (`sqrt(3)`) | `a / sqrt(3)` | Measure both rails per session |
+| `Vref` (`V_3V3_B1` drives `V_filt`; `V_3V3_B2` powers `ADS1115 VDD`) | `3.3 V` ESP32-S3 LDO rail | `±1.5%` LDO spec (or meter accuracy if measured) | Rectangular (`sqrt(3)`) | `a / sqrt(3)` | Measure both rails per session; pass **`V_3V3_B1`** (NEVER `V_3V3_B2`) to `--vref-mv` |
 | `Z_CM` (ADS1115 input impedance) | `6 MΩ` typ. | `±20%` typ. | Rectangular (`sqrt(3)`) | `a / sqrt(3)` | Drives divider loading error |
-| Gain / offset error | Datasheet or bench 2-point fit | Manufacturer spec / fit residual | Rectangular (`sqrt(3)`) or Type A fit SE | Explicitly tabulated | No unstated omission |
+| Gain / offset error | `ADS1115` internal ref bundled into gain error (`±0.01%` typ, `±0.15%` max @ `25 °C`, `SBAS444`) | Manufacturer spec / 2-point bench fit | Rectangular (`sqrt(3)`) or Type A fit SE | Explicitly tabulated | **Not** ratiometric to `VDD`; over-temperature drift can exceed `25 °C` max |
 
-*Correlated terms (e.g., shared `Vref` drift vs ratiometric cancellation) are flagged explicitly rather than silently assumed independent.*
+> **Non-Ratiometric `ADS1115` `Vref` Rule (TI `SBAS444`):** The `ADS1115` uses an **internal voltage reference** bundled into its gain error (`±0.01%` typ, `±0.15%` max at `25 °C`; `125 µV/LSB` on `±4.096 V` FSR) and is **NOT ratiometric to `VDD`**. Board 2's `V_3V3_B2` does **not** scale `ADS1115` codes and does **not** cancel Board 1's `V_3V3_B1`. Only `V_3V3_B1` shifts `V_filt`; therefore `--vref-mv` **must** be supplied with the multimeter-measured **`V_3V3_B1`** (NEVER `V_3V3_B2`).
+
+**Physics Mismatch & Clamping Budget (`SIM_PHYSICS_MODEL_NOT_BENCH`, `R1 = 10 kΩ ±1%`, `C1 = 1 µF ±10%`, `Z_CM = 6 MΩ ±20%`, `tol = 5.0 pp`; exact square-wave PWM ripple = `0.00 pp` at `D = 0%` or `100%`):**
+
+| Scenario | Settling / Filter Corner | Exact Duty / Bias (no gain) | Linearized Conservative Bound (`g = 0.15%`, `0.5 LSB`) | Operational Impact |
+|---|---|---|---|---|
+| `V_B1 = 3.23 V`, `vref = 3300 mV`, `D = 100%` | `50 ms` (`τ_nom = 10.00 ms` / `τ_max = 11.11 ms`) | `2.94 pp` / `3.37 pp` (wc `R1/Z_CM`) | **`3.11–3.12 pp`** nom / **`3.59–3.60 pp`** `τ_max` | Clears `5.0 pp` band (`0.00 pp` ripple) |
+| `V_B1 = 3.23 V`, `vref = 3300 mV`, `D = 100%` | `60 ms` effective settle (`τ_nom` / `τ_max`) | `2.53 pp` / `2.77 pp` (wc `R1/Z_CM`) | **`2.69–2.94 pp`** | Extra `10 ms` margin reduces transient residual |
+| Opposite-rail trap: `V_B1 = 3.23 V`, `vref = 3370 mV`, `D = 100%` | Steady state (`t → ∞`) / `50 ms`, `τ_max = 11.11 ms` | **`4.31 pp`** SS / **`5.42 pp`** `50 ms τ_max` | **`5.63 pp`** linear (`5.56 pp` exact mult. w/ `-0.15%`, `-0.5 LSB`) | **Exceeds `5.0 pp` band → false alarm** if `V_3V3_B2` is mis-supplied |
+| `V_B1 = 3.37 V`, `vref = 3300 mV`, `D = 100%` | Steady state (`t → ∞`) | Raw `101.95%` → clamped **`100.00%`** (`0.00 pp`) | Clamped at rail | Hidden `+1.95 pp` headroom masked by `[0, 100]` clamp |
+| `V_B1 = 3.37 V`, `vref = 3300 mV`, `D = 95%` | Steady state (`t → ∞`) | `96.85%` (`+1.85 pp` bias; `cmd - meas = -1.85 pp`) | Interior ripple `15.98 mVpp` | Shifts fault margin asymmetrically |
+
+**Asymmetric Steady-State `MDF` Blind Zones (`tol = 5.0 pp`, unclamped linear band `[-5 - bias_ss, +5 - bias_ss]`):** `V_B1 = 3.23 V, vref = 3300, D = 100%` → **`[-2.72, +7.28] pp`** (note positive excursions above `100%` are physically clamped by the actuator rail); `V_B1 = 3.23 V, vref = 3300, D = 50%` → **`[-3.86, +6.14] pp`**; `V_B1 = 3.37 V, vref = 3300, D = 95%` → **`[-6.85, +3.15] pp`**.
+
+**Digital Pulse-Window Period Metrology Note (`board2`):** `PERIOD_MIN_US = 1000000.0 / 1150.0` (`869.565 µs`) and `PERIOD_MAX_US = 1000000.0 / 850.0` (`1176.471 µs`) enforce the exact reciprocals of `[850, 1150] Hz`. To eliminate fixed-gate `window_us` overshoot and phase-truncation bias (as well as asymmetric PWM duty bias from all-edge spans), `observe_capture_window()` passes complete rising-to-rising cycle counts and accumulated timestamps `(2 * cap.periods, cap.period_sum_us, cap.end_us)` into `cts::LoopbackGuard::observePulseWindow`, falling back to `(cap.edges, cap.window_us, cap.end_us)` only when `cap.periods == 0 || cap.period_sum_us == 0`. Inside the `10,000 µs` capture window, integer-microsecond `esp_timer_get_time()` timestamps average across `cap.periods` complete cycles (`~9` full periods at `1 kHz`); only the irreducible `±1 µs` boundary tick quantization remains (note: the frozen `bf1cdf4` combined/single-board firmware retains the earlier `870.0 / 1176.5 µs` rounding and `(cap.edges, cap.window_us, cap.end_us)` call).
 
 ### 2.2 Method Agreement Extensions (Passing-Bablok & Deming)
 
@@ -89,9 +114,9 @@ Applying Systems-Theoretic Process Analysis (STPA; Leveson, 2011) as an engineer
 
 | ID | Unsafe Control Action / Failure Mode | Hazardous Consequence (Engineering Analog) | Detecting Physical Channel / Guard | Fail-Closed Action | Live Test Command / Mode |
 |---|---|---|---|---|---|
-| `UCA-1` | Over-delivery / `stuck_high` (`100%` duty) | Sustained excess actuator output (hypoglycemia analog) | `GPIO1` rail majority vote + `ADS1115` voltage vs expected band | Assert `step_fault_flag` & latch `session_fault_latched`; safe `OFF` | `mode=2` in `single_board_pwm` & `dual_board` sweeps |
-| `UCA-2` | Under-delivery / `stuck_low` (`0%` duty) | Loss of actuator delivery (hyperglycemia analog) | `GPIO1` rail majority vote + `ADS1115` near-`0 V` reading | Assert `step_fault_flag` & latch `session_fault_latched`; alert host | `mode=1` in `single_board_pwm` & `dual_board` sweeps |
-| `UCA-3` | RC-masked `2 kHz` frequency glitch | Out-of-spec carrier masked by RC low-pass filter (`-41.98 dB` @ `2 kHz` in `RC` model) | Parallel `GPIO1` edge/period capture (`[870.0, 1176.5] us` interior check; `1..5` edge blind guard) | Flag digital mismatch despite nominal `ADS1115` average; latch fault | `mode=3` (blind & non-blind sweeps) |
+| `UCA-1` | Over-delivery / `stuck_high` (`100%` duty) | Sustained excess actuator output (hypoglycemia analog) | `GPIO1` rail majority vote + `ADS1115` voltage vs expected band | Assert `step_fault_flag` & latch `session_fault_latched`; safe `OFF` | `mode=2` with **`--non-blind`** and **interior `duty_cmd` (`5..1018`)** (blind mode `blind=-1` cannot detect clean `100%` stuck rails; `--non-blind` misses `duty_cmd` in `1019..1022` due to `rail_majority`) |
+| `UCA-2` | Under-delivery / `stuck_low` (`0%` duty) | Loss of actuator delivery (hyperglycemia analog) | `GPIO1` rail majority vote + `ADS1115` near-`0 V` reading | Assert `step_fault_flag` & latch `session_fault_latched`; alert host | `mode=1` with **`--non-blind`** and **interior `duty_cmd` (`5..1018`)** (blind mode `blind=-1` cannot detect clean `0%` stuck rails; `--non-blind` misses `duty_cmd` in `1..4` due to `rail_majority`) |
+| `UCA-3` | RC-masked `2 kHz` frequency glitch | Out-of-spec carrier masked by RC low-pass filter (`-41.98 dB` @ `2 kHz` in `RC` model) | Parallel `GPIO1` edge/period capture (`[1e6/1150, 1e6/850] us` exact reciprocal check + rising-to-rising `observe_capture_window`; `1..5` edge blind guard) | Flag digital mismatch despite nominal `ADS1115` average; latch fault | `mode=3` (blind & non-blind sweeps) |
 | `UCA-4` | `I2C` loss / sensor freeze (`ADS1115` disconnect or NACK) | Stale or missing analog feedback silently reused | `Wire`/ADS1115 read status (`analog_status != "ok"`) + `FAULT_ANALOG_NOT_READY` latch | Host fails closed unless `allow_digital_fallback=True`; logs `feedback_degraded` | Physical `SDA`/`SCL` pull-test or `SELFTEST` gate (no silent pass) |
 | `UCA-5` | Analog overrange (`> 3.60 V`) | Out-of-range voltage risking `ESP32-S3` / `ADS1115` damage | Pre-power multimeter check + `ADS1115` voltage upper-bound check | Abort / refuse energization pre-run; latch analog fault if observed live | Pre-session DMM check (`V_3V3_B1`, `V_3V3_B2`, `R1`, `R_prot`) + bound check |
 | `UCA-6` | Single-MCU common-mode failure | Shared clock, brownout, firmware bug, or hang masks fault | Physically separate `Board 1` (DUT) and `Board 2` (Guardian) on independent USB rails (common `GND` only) + WDT | Independent Guardian verification + `WDT_TEST` reboot recovery | Dual-board split rig (`33fb660`) + `WDT_TEST` & `SELFTEST` |
@@ -108,11 +133,41 @@ To benchmark cumulative drift sensitivity against the locked `5 pp` instantaneou
   - `S_t^+ = max(0, S_{t-1}^+ + z_t - k)`
   - `S_t^- = max(0, S_{t-1}^- - z_t - k)`
   - Alarm triggered when `max(S_t^+, S_t^-) > h`.
-- **Locked primary parameter pair:** **`k = 0.5`** (optimal shift detection for `delta = 1.0 * sigma_0`) and **`h = 5.0`** (standard in-control `ARL_0 ≈ 465–500` steps under i.i.d. `N(0, 1)`). Because CGM AR(1) noise and RC settling residuals may exhibit serial autocorrelation, empirical lag-1 autocorrelation and observed clean-step `FAR` are checked and reported honestly alongside the i.i.d. reference `ARL_0`.
+- **Locked primary parameter pair:** **`k = 0.5`** (optimal shift detection for `delta = 1.0 * sigma_0`) and **`h = 5.0`** (standard in-control `ARL_0 ≈ 465–500` steps under i.i.d. `N(0, 1)`).
+- **Mandatory Statistical Validity Safeguard 1 — Serial Correlation & `CUSUM` `ARL_0` (Johnson & Bagshaw, 1974):** Even modest positive autocorrelation materially alters in-control `ARL_0` relative to the i.i.d. `N(0, 1)` benchmark (`Johnson & Bagshaw, 1974`, *Technometrics* 16(1):103–112, DOI `10.1080/00401706.1974.10489155`). Because CGM `AR(1)` noise, `IOB` dynamics, and RC settling residuals may be serially correlated, every report **must** pair nominal i.i.d. `ARL_0` (`465–500` for `k=0.5, h=5.0`; `168` for `k=0.5, h=4.0`) with empirical lag-1 autocorrelation **`rho_1`** and observed clean-step **`FAR`**. Whenever **`|rho_1| >= 0.10`**, run a pre-whitened residual sensitivity check and label raw vs pre-whitened `FAR` transparently.
 - **Single pre-specified sensitivity grid point:** **`(k = 0.5, h = 4.0)`** (i.i.d. `N(0, 1)` reference `ARL_0 ≈ 168` steps) in the **Supplement**. **No post-hoc parameter sweeps are permitted.**
 - **Reset and episode rule:** Alarm state clears **only** on explicit episode `RESET` (for episode-level TTD and Recall), while raw per-step `S_t^+` and `S_t^-` trajectories are logged continuously (for continuous step-level detection curve, `FAR` per `1,000` clean steps, and `FAR` per `24 h = 288` 5-min steps).
 
 *Placement:* **Supplement.**
+
+### 2.6 Zero-Numerator Upper Bounds (`0/N`), `N_eff`, & Detectability Frontier (`MDF`/`POD`)
+
+**Mandatory Statistical Validity Safeguard 2 — Autocorrelated `0/N` / Clopper-Pearson / Rule of Three:** Applying exact Clopper-Pearson (`1 - alpha^(1/N)`; Clopper & Pearson, 1934) or the `Rule of Three` (`3/N`; Hanley & Lippman-Hand, 1983) to naive sequential step counts `N` violates i.i.d. Bernoulli independence because of RC settling carry-over, `IOB` state recursion, and `AR(1)` CGM noise. Every zero-fault report **must** disclose:
+
+1. **Both** effective sample size adjustments — stationary `AR(1)` Bayley-Hammersley approximation **`N_eff = N * (1 - rho_1) / (1 + rho_1)`** (clamped to `[1, N]`, rejecting `|rho_1| >= 1`; Bayley & Hammersley, 1946) and **Kish exchangeable-cluster adjustment** **`N_eff = (K * m) / (1 + (m - 1) * ICC)`** where clustered steps share session-level correlation (`DEFF = 1 + (m - 1) * ICC`).
+2. **Cluster-level exact Clopper-Pearson bounds** across independent power-cycled sessions (`R_single = 3`, `R_dual = 3`), never substituting pooled step counts as independent trials.
+
+| Observed Misses / Independent Trials (`0/N`) | Exact One-Sided `95%` Clopper-Pearson Upper Bound (`1 - 0.05^(1/N)`) | `Rule of Three` (`3/N`, i.i.d. large-`N` approx.) | Interpretation Note |
+|---|---|---|---|
+| **`0 / 3`** | **`63.16%`** (`0.63160`) | `100.0%` (diverges) | Current `R_single = 3` / `R_dual = 3` session count — **only** bounds session-level failure rate at `≤ 63.2%`, motivating larger prospective session counts for deployment claims |
+| `0 / 10` | `25.89%` (`0.25887`) | `30.00%` | Single-mode step count within one session (still correlated!) |
+| `0 / 30` | `9.50%` (`0.09503`) | `10.00%` | Common `30`-seed simulation cohort |
+| `0 / 40` | `7.22%` (`0.07216`) | `7.50%` | Pooled `4`-mode sweep if i.i.d. (upper bound optimistic if correlated) |
+| `0 / 59` | `4.95%` (`0.04951`) | `5.08%` | Minimum i.i.d. `N` for `< 5%` one-sided `95%` upper bound |
+| `0 / 60` | `4.87%` (`0.04870`) | `5.00%` | `Rule of Three` hits `5.0%` |
+| `0 / 100` | `2.95%` (`0.02951`) | `3.00%` | Minimum-order target for `≤ 3%` independent fault-escape rate |
+
+**Detectability Frontier (`MDF` / `POD(δ)`):** Complementing `0/N` rate bounds, analytical and simulation sweeps compute `POD(δ)` and `MDF_90` (smallest evaluated `δ >= 0` with `POD(δ) >= 0.90`; `a_90/95` engineering inspiration from `MIL-HDBK-1823A` and Berens, 1989) via `src/hil_study/fault_free_frontier.py`, strictly tagged **`SIM_PHYSICS_MODEL_NOT_BENCH`**.
+
+*Placement:* Summary (`0/3 ≤ 63.2%`, `MDF_90`, blind bands) in **Main Text**; full `N_eff`, cluster, and `POD(δ)` tables in **Supplement**.
+
+### 2.7 Concise Prior-Art Positioning (Engineering Inspiration Only)
+
+The fault-free verification framing draws engineering inspiration from three prior streams — **none** constitutes clinical validation or regulatory certification:
+
+- **Zhou, Kouzel, Ren, & Alemzadeh (2022)** (*IEEE/ACM CHASE 2022*, `arXiv:2208.06479`, DOI `10.1145/3551455.3559151`): open-source closed-loop artificial pancreas testbed with adverse-event fault injection (motivates structured fault-mode sweeps and explicit observability accounting).
+- **Zuliani, Platzer, & Clarke (2013)** (*Formal Methods in System Design*, 43(2):338–367, DOI `10.1007/s10703-013-0195-3`): statistical model checking framing (motivates formal error bounds alongside finite empirical sampling).
+- **Parvinian et al. (2019)** (*Frontiers in Physiology*, DOI `10.3389/fphys.2019.00220`): physiological closed-loop modeling and verification context (engineering inspiration only; not regulatory clearance).
 
 ---
 
@@ -126,12 +181,12 @@ All physical bench runs remain **`NOT_RUN`** until executed on attached hardware
   - `N_steps = 40` cycling `mode = 0, 1, 2, 3` (`10` steps per mode) with `--reset-between-modes` for clean per-mode latching verification.
   - `1` dedicated non-reset latch-persistence check: `mode=2 -> mode=0` (`4` steps without intermediate `RESET`), verifying `step_fault_flag` clears on healthy steps while `session_fault_latched` persists until `RESET`.
 
-### Step 2 — Dual-Board Baseline (`dual_board1` + `dual_board2`, commit `33fb660`)
-- **Electrical isolation & supply rule:** Separate USB power rails for Board 1 and Board 2, **common `GND` only**, and **`ADS1115 VDD` powered from Board 2 `3.3 V`** (no `3.3 V`-to-`3.3 V` rail tie between boards).
+### Step 2 — Dual-Board Baseline (`dual_board1` @ `33fb660` + hardened `dual_board2`)
+- **Electrical isolation & supply rule:** Separate USB power rails for Board 1 and Board 2, **common `GND` only**, and **`ADS1115 VDD` powered from Board 2 `3.3 V`** (no `3.3 V`-to-`3.3 V` rail tie between boards). Because `ADS1115` is **not** ratiometric to `VDD` (internal reference, `SBAS444`), always pass measured **`V_3V3_B1`** (NEVER `V_3V3_B2`) to **`--vref-mv`**.
 - **Replicates:** **`R_dual = 3`** independent power-cycled sessions (`d2_rep01`, `d2_rep02`, `d2_rep03`) recording distinct hardware MACs for both boards.
 - **Per-session runs:**
-  1. **Blind smoke sweep:** `N = 40` steps, `mode = 0, 1, 2, 3` (`10` steps/mode), `--cfg-settle-us 50000`, `blind_guardian = True`.
-  2. **Non-blind closed-loop sweep:** `N = 40` steps, `mode = 0, 1, 2, 3` (`10` steps/mode), `--non-blind`, `--cfg-settle-us 50000`.
+  1. **Blind smoke sweep:** `N = 40` steps, `mode = 0, 1, 2, 3` (`10` steps/mode), `--cfg-settle-us 50000`, `--vref-mv <measured V_3V3_B1>`, `blind_guardian = True`. (Note: blind mode cannot detect clean `0%`/`100%` stuck rails; evaluates `mode=3` / mid-scale anomalies without oracle leakage.)
+  2. **Non-blind closed-loop sweep:** `N = 40` steps, `mode = 0, 1, 2, 3` (`10` steps/mode), `--non-blind`, `--cfg-settle-us 50000`, `--vref-mv <measured V_3V3_B1>`. For **`UCA-1`/`UCA-2`** verification (`mode=1/2`), require **interior `duty_cmd` (`5..1018`)** to avoid `rail_majority` masking (`1..4` and `1019..1022`).
   3. **Under-settled sensitivity check:** `N = 16` alternating steps, `mode = 0`, comparing `--cfg-settle-us 5000` vs `50000`.
 
 ### Step 3 — Component-Swap Replicate & Integrity Checks
@@ -139,7 +194,7 @@ All physical bench runs remain **`NOT_RUN`** until executed on attached hardware
 - **Integrity & recovery records:** Capture at least one CRC-16 frame corruption / rejection test and clean idle recovery (`OFF` and `RESET` sequence) per rig.
 - **Pre-session physical metrology log (required before each session):** Multimeter-measured actual **`R1`**, **`R_prot`**, **`C1`** (LCR meter if available; otherwise nominal datasheet tolerance flagged explicitly), **`V_3V3_B1`**, and **`V_3V3_B2`** as Type B inputs to Section 2.1.
 
-> **Host CLI Alignment Note:** Prospective flags referenced above (`--reset-between-modes`, `--cfg-settle-us`, `--non-blind`) represent target CLI options aligned with the concurrent `dual_board_v2.py` host runner update; verify live `--help` output after merging before executing Step 1 / Step 2 on hardware.
+> **Host CLI Alignment Note:** `--reset-between-modes` and `--timeout-s` (both runners), `--cfg-settle-us`, `--non-blind`, and `--vref-mv` (`dual_board_v2.py`), echoed-ID validation, `write_timeout`, per-step `flush()`, `record_type: "summary"` completion trailer, and `provenance.calibration.vref_v` alignment are implemented on `feat/hil-v2-protocol-prep`. Confirm live `--help` output before executing Step 1 / Step 2 on hardware.
 
 ---
 
@@ -167,7 +222,7 @@ To maintain byte-identical checksums across Windows and Linux checkouts:
 
 ## 6. Verified Primary References
 
-All bibliographic entries below were verified directly against primary publisher/standard/indexing metadata on `2026-12-27`:
+Entries 1–10 were verified directly against primary publisher/standard/indexing metadata on `2026-12-27`; entries 11–20 were verified against web indexing / publisher metadata on `2026-12-27` (with only verified fields recorded):
 
 1. **JCGM 100:2008** (Joint Committee for Guides in Metrology / BIPM). *Evaluation of measurement data — Guide to the expression of uncertainty in measurement (GUM).* 2008 (re-issue of 1995 ISO Guide with minor corrections). DOI: `10.59161/JCGM100-2008E`.
 2. **Passing, H., & Bablok, W. (1983).** A new biometrical procedure for testing the equality of measurements from two different analytical methods. Application of linear regression procedures for method comparison studies in clinical chemistry, Part I. *Journal of Clinical Chemistry and Clinical Biochemistry*, 21(11), 709–720. DOI: `10.1515/cclm.1983.21.11.709`.
@@ -179,3 +234,13 @@ All bibliographic entries below were verified directly against primary publisher
 8. **Lin, L. I. (1989).** A concordance correlation coefficient to evaluate reproducibility. *Biometrics*, 45(1), 255–268. DOI: `10.2307/2532051`.
 9. **Haldane, J. B. S. (1956).** The estimation and significance of the logarithm of a ratio of frequencies. *Annals of Human Genetics*, 20, 309–311.
 10. **Anscombe, F. J. (1956).** On estimating binomial response relations. *Biometrika*, 43, 461–464.
+11. **Johnson, R. A., & Bagshaw, M. (1974).** The effect of serial correlation on the performance of cusum tests. *Technometrics*, 16(1), 103–112. DOI: `10.1080/00401706.1974.10489155`.
+12. **Clopper, C. J., & Pearson, E. S. (1934).** The use of confidence or fiducial limits illustrated in the case of the binomial. *Biometrika*.
+13. **Hanley, J. A., & Lippman-Hand, A. (1983).** If nothing goes wrong, is everything all right? Interpreting zero numerators. *JAMA*.
+14. **Bayley, G. V., & Hammersley, J. M. (1946).** The 'effective' number of independent observations in an autocorrelated time series. *Supplement to the Journal of the Royal Statistical Society*.
+15. **Kish, L.** Survey-sampling design effect (`DEFF = Var_complex / Var_SRS`, `n_eff = n / DEFF`).
+16. **Texas Instruments.** *ADS111x Ultra-Small, Low-Power, I2C-Compatible, 860-SPS, 16-Bit ADCs With Internal Reference, Oscillator, and Programmable Comparator* (`SBAS444`). `https://www.ti.com/lit/ds/symlink/ads1115.pdf`.
+17. **U.S. Department of Defense (`MIL-HDBK-1823A`)** & **Berens, A. P. (1989 / 1981).** *Nondestructive Evaluation System Reliability Assessment* (`POD`, `â vs a`, `a_90/95` signal-response framing; engineering inspiration only).
+18. **Zhou, X., Kouzel, M., Ren, H., & Alemzadeh, H. (2022).** Design and validation of an open-source closed-loop testbed for artificial pancreas systems. *IEEE/ACM CHASE 2022*. `arXiv:2208.06479`. DOI: `10.1145/3551455.3559151`.
+19. **Zuliani, P., Platzer, A., & Clarke, E. M. (2013).** Bayesian statistical model checking with application to Stateflow/Simulink verification. *Formal Methods in System Design*, 43(2), 338–367. DOI: `10.1007/s10703-013-0195-3`.
+20. **Parvinian, B., Pathmanathan, P., Daluwatte, C., Yaghouby, F., Gray, R. A., Weininger, S., Morrison, T. M., & Scully, C. G. (2019).** Credibility evidence for computational patient models used in the development of physiological closed-loop controlled devices for critical care medicine. *Frontiers in Physiology*. DOI: `10.3389/fphys.2019.00220`.

@@ -130,9 +130,9 @@ constexpr uint32_t NEAR_RAIL_VOTES = 17u;
 constexpr uint32_t NEAR_RAIL_SAMPLE_SPACING_US = 577u;  // coprime to 1000 us (1 kHz)
 constexpr uint32_t GUARD_MIN_FREQ_HZ = 850u;
 constexpr uint32_t GUARD_MAX_FREQ_HZ = 1150u;
-// Continuous period bounds aligned with 1e6/1150 = 869.565 us and 1e6/850 = 1176.471 us.
-constexpr double PERIOD_MIN_US = 870.0;
-constexpr double PERIOD_MAX_US = 1176.5;
+// Exact continuous period bounds: 1e6/1150 = 869.5652 us, 1e6/850 = 1176.4706 us.
+constexpr double PERIOD_MIN_US = 1000000.0 / 1150.0;
+constexpr double PERIOD_MAX_US = 1000000.0 / 850.0;
 
 // TI ADS1115 (SBAS444) constants: 0xC3E3 = OS=1, AIN0-GND, +/-4.096 V PGA, single-shot, 860 SPS.
 constexpr uint8_t ADS1115_REG_CONVERSION = 0x00u;
@@ -338,6 +338,7 @@ AnalogReadStatus analog_adc_read_ads1115() {
 struct CaptureResult {
   uint32_t edges;
   uint32_t periods;
+  uint64_t period_sum_us;
   uint64_t window_us;
   uint64_t end_us;
   double period_us;
@@ -393,7 +394,7 @@ CaptureResult capture_pwm_window() {
   // Strict '>' fails safe to 0 (LOW / insulin-off) on any hypothetical even tie.
   const int level_vote = (vote_ones * 2u > vote_total) ? 1 : 0;
   const uint64_t window_us = t_end >= t_start ? static_cast<uint64_t>(t_end - t_start) : 0ULL;
-  CaptureResult out = {edges, period_count, window_us, static_cast<uint64_t>(t_end), 0.0, 0.0, 0.0, level_vote};
+  CaptureResult out = {edges, period_count, period_sum_us, window_us, static_cast<uint64_t>(t_end), 0.0, 0.0, 0.0, level_vote};
   if (period_count >= 2u && high_count >= 2u && period_sum_us > 0ULL) {
     const double avg_period = static_cast<double>(period_sum_us) / static_cast<double>(period_count);
     const double avg_high = static_cast<double>(high_sum_us) / static_cast<double>(high_count);
@@ -412,6 +413,23 @@ CaptureResult capture_pwm_window() {
     out.duty_pct = level_vote ? 100.0 : 0.0;
   }
   return out;
+}
+
+void observe_capture_window(cts::LoopbackGuard &guard, const CaptureResult &cap) {
+  // Reciprocal complete-cycle span (t_rise[last] - t_rise[first] == period_sum_us)
+  // removes asynchronous window_us overshoot, phase-truncation error, and
+  // asymmetric duty-cycle bias across 0.5%-99.5% PWM. With expectedTransitions=2,
+  // observePulseWindow(2 * periods, period_sum_us, end_us) enforces the exact
+  // 128-bit integer inequality:
+  //   minFreqHz <= (periods * 1e6) / period_sum_us <= maxFreqHz.
+  // Fall back to (edges, window_us) when <1 complete cycle was captured
+  // (e.g., stuck wire or ultra-low-frequency input with 0-2 edges).
+  if (cap.periods >= 1u && cap.period_sum_us > 0ULL) {
+    guard.observePulseWindow(
+        2ULL * static_cast<uint64_t>(cap.periods), cap.period_sum_us, cap.end_us);
+  } else {
+    guard.observePulseWindow(cap.edges, cap.window_us, cap.end_us);
+  }
 }
 
 const char *reset_reason_str(esp_reset_reason_t r) {
@@ -820,8 +838,8 @@ void handle_measure(char *args) {
         step_fault_flag |= FAULT_FREQ_DRIFT;
       }
       if (cap.edges >= 6u) {
-        step_guard.observePulseWindow(cap.edges, cap.window_us, cap.end_us);
-        g_session_guard.observePulseWindow(cap.edges, cap.window_us, cap.end_us);
+        observe_capture_window(step_guard, cap);
+        observe_capture_window(g_session_guard, cap);
         if (step_guard.fault() == cts::LoopbackFault::FreqDrift) {
           step_fault_flag |= FAULT_FREQ_DRIFT;
         }
@@ -858,8 +876,8 @@ void handle_measure(char *args) {
       }
     } else {
       guard_mode = "interior_pulse";
-      step_guard.observePulseWindow(cap.edges, cap.window_us, cap.end_us);
-      g_session_guard.observePulseWindow(cap.edges, cap.window_us, cap.end_us);
+      observe_capture_window(step_guard, cap);
+      observe_capture_window(g_session_guard, cap);
       if (cap.edges == 0u) {
         step_fault_flag |= FAULT_NO_EDGES;
       }
@@ -1027,8 +1045,6 @@ void loop() {
           if (raw != '\n') {
             g_reported_frame_err = true;
           }
-        } else if (raw == '\n') {
-          g_reported_frame_err = false;
         }
       } else if (code == cts::LineFrameCode::Overflow) {
         if (!g_reported_frame_err) {

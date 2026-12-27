@@ -141,3 +141,14 @@ def test_subtle_fault_injectors_gradual_partial_dropout_pisa() -> None:
     v_bias_hi, _ = inject_cgm_fault(suite["partial_offset_cgm_pos30mgdl"], 12, 390.0)
     assert v_bias_hi == 400.0
     assert inject_cgm_fault(suite["pisa_compression_low"], 5, 115.0) == (115.0, False)
+
+
+def test_guard_check_step_default_frequency_band() -> None:
+    """Default frequency bounds match firmware v2/Board 2 guard band [850, 1150] Hz."""
+    mid_duty = 512
+    mid_pct = (mid_duty / PWM_MAX_DUTY) * 100.0
+    assert guard_check_step(mid_duty, mid_pct, 850.0) == (False, False)
+    assert guard_check_step(mid_duty, mid_pct, 1150.0) == (False, False)
+    assert guard_check_step(mid_duty, mid_pct, 840.0) == (True, False)
+    assert guard_check_step(mid_duty, mid_pct, 1160.0) == (True, False)
+    assert guard_check_step(mid_duty, mid_pct, 2000.0) == (True, False)

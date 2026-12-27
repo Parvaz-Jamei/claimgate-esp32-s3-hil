@@ -218,3 +218,36 @@ def test_protocol_v2_analog_settle_us_by_transport() -> None:
     mock_rc.analog_settle_us = 0
     with pytest.raises(ProtocolError, match=">= 2000"):
         c_rc.reset()
+
+
+def test_protocol_v2_rejects_nonstandard_json_and_step_echo_mismatch(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    mock = MockFirmwareV2Transport()
+    client = HilV2Client(mock)
+
+    with pytest.raises(ProtocolError, match="Non-standard JSON constant"):
+        client._decode_json_line('{"ok":true,"val":NaN}', expect_crc16=False)
+    with pytest.raises(ProtocolError, match="Non-standard JSON constant"):
+        client._decode_json_line('{"ok":true,"val":Infinity}', expect_crc16=False)
+
+    client.reset()
+    client.set_ctrl(0.40, 4.00, 0.030, 55.0, 95.0, 8.0, analog_settle_us=0)
+    valid = client.step(2001, 0, 12000, arm=1, mode=0)
+
+    for field, bad_val in (
+        ("seed", 2002),
+        ("seed", 2_147_483_648),
+        ("step", 1),
+        ("arm", 2),
+        ("mode", 3),
+    ):
+        bad_reply = dict(valid)
+        bad_reply[field] = bad_val
+        monkeypatch.setattr(client, "_transact", lambda _cmd, *, expected_cmd=None, _r=bad_reply: _r)
+        if field == "seed" and bad_val > 2_147_483_647:
+            with pytest.raises(ProtocolError, match="<= 2147483647"):
+                client.step(2001, 0, 12000, arm=1, mode=0)
+        else:
+            with pytest.raises(ProtocolError, match="STEP echo mismatch"):
+                client.step(2001, 0, 12000, arm=1, mode=0)

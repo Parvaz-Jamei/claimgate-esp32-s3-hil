@@ -44,10 +44,19 @@ def test_single_board_serial_transport_never_emits_double_lf(
     state = {"reset_buf_calls": 0, "closed": False}
 
     class _FakePySerial:
-        def __init__(self, *, port: str, baudrate: int, timeout: float) -> None:
+        def __init__(
+            self,
+            *,
+            port: str,
+            baudrate: int,
+            timeout: float,
+            write_timeout: float | None = None,
+        ) -> None:
             self.port = port
             self.baudrate = baudrate
             self.timeout = timeout
+            self.write_timeout = write_timeout
+            assert write_timeout == 1.5
             self._mock = MockFirmwareV2Transport(transport_mode="single_board_pwm")
             self._reply = b""
             self._active_log = written_raw
@@ -222,7 +231,7 @@ def test_single_board_main_mocked_run_all_modes(
     assert commands_seen[-1].startswith("RESET")
 
     lines = [json.loads(ln) for ln in out_file.read_text(encoding="utf-8").splitlines()]
-    assert len(lines) == 5
+    assert len(lines) == 6
     hdr = lines[0]
     assert hdr["record_type"] == "provenance"
     assert hdr["bench_executed"] is True
@@ -232,10 +241,65 @@ def test_single_board_main_mocked_run_all_modes(
     assert hdr["modes"] == [0, 1, 2, 3]
     assert hdr["provenance"]["transport_mode"] == "single_board_pwm"
 
-    steps = lines[1:]
+    steps = lines[1:-1]
     assert [s["record_type"] for s in steps] == ["step"] * 4
     assert [s["step"] for s in steps] == [0, 1, 2, 3]
     assert [s["mode"] for s in steps] == [0, 1, 2, 3]
     assert all(s["bench_executed"] is True for s in steps)
     assert all(s["status_tag"] == "BENCH_EXECUTED" for s in steps)
     assert all(s["transport_mode"] == "single_board_pwm" for s in steps)
+
+    summary = lines[-1]
+    assert summary["record_type"] == "summary"
+    assert summary["complete"] is True
+    assert summary["steps_requested"] == 4
+    assert summary["steps_written"] == 4
+    assert summary["error"] is None
+
+
+def test_single_board_main_writes_incomplete_summary_on_midrun_error(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    out_file = tmp_path / "sb_partial.jsonl"
+
+    class _MidFailTransport:
+        def __init__(self, port: str, *, baud: int = 115200, timeout_s: float = 2.0, boot_wait_s: float = 2.0) -> None:
+            self._mock = MockFirmwareV2Transport(transport_mode="single_board_pwm")
+            self._step_calls = 0
+
+        def send_line(self, cmd: str) -> str:
+            if "STEP " in cmd or cmd.startswith("STEP "):
+                self._step_calls += 1
+                if self._step_calls == 2:
+                    raise ProtocolError("simulated single-board mid-run fault")
+            return self._mock.send_line(cmd)
+
+        def close(self) -> None:
+            return None
+
+    monkeypatch.setattr(sb_mod, "_SingleBoardSerialTransport", _MidFailTransport)
+    with pytest.raises(ProtocolError, match="simulated single-board mid-run fault"):
+        sb_mod.main(
+            [
+                "--port",
+                "COM9",
+                "--boot-wait-s",
+                "0.0",
+                "--raw-framing",
+                "--steps",
+                "3",
+                "--out",
+                str(out_file),
+            ]
+        )
+
+    lines = [json.loads(ln) for ln in out_file.read_text(encoding="utf-8").splitlines()]
+    assert len(lines) == 3
+    assert lines[0]["record_type"] == "provenance"
+    assert lines[1]["record_type"] == "step"
+    summary = lines[-1]
+    assert summary["record_type"] == "summary"
+    assert summary["complete"] is False
+    assert summary["steps_requested"] == 3
+    assert summary["steps_written"] == 1
+    assert "simulated single-board mid-run fault" in summary["error"]
