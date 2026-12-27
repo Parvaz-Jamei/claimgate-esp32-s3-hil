@@ -356,7 +356,7 @@ def test_zero_oracle_contract_and_cli_fail_closed() -> None:
         main(["--port-board1", "COM14"])
     with pytest.raises(SystemExit, match="distinct serial ports"):
         main(["--port-board1", "COM14", "--port-board2", "COM14"])
-    with pytest.raises(SystemExit, match="--steps must be >= 1"):
+    with pytest.raises(SystemExit, match=r"--steps must be in \[1, 2016\]"):
         main(["--port-board1", "COM14", "--port-board2", "COM15", "--steps", "0"])
     with pytest.raises(SystemExit, match="--baud must be > 0"):
         main(["--port-board1", "COM14", "--port-board2", "COM15", "--baud", "0"])
@@ -498,3 +498,109 @@ def test_strict_fail_closed_validation_and_audit_regressions(monkeypatch: pytest
     assert "b1_off" in events
     assert "close_COM14" in events
     assert "close_COM15" in events
+
+
+def test_second_audit_fixes_fallback_selftest_and_blind_edges(
+    monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    import inspect as _insp
+    import json as _json
+
+    import hil_study.dual_board_v2 as db_mod
+
+    # 1. Default boot_wait_s >= 1.5 s (ESP32-S3 USB-UART DTR/RTS reset + ROM bootloader).
+    bw_default = _insp.signature(db_mod._PySerialLineTransport.__init__).parameters["boot_wait_s"].default
+    assert bw_default >= 1.5
+
+    # 2. --steps > 2016 rejected fail-closed.
+    with pytest.raises(SystemExit, match=r"\[1, 2016\]"):
+        main(["--port-board1", "COM14", "--port-board2", "COM15", "--steps", "2017"])
+
+    # 3. Default i2c_scl_pin in _SimBoard2Transport matches board2/platformio.ini default (47).
+    sim = PhysicsDualBoardSim()
+    sim.coordinator.handshake()
+    assert sim.board2.hello()["i2c_scl_pin"] == 47
+    sim.coordinator.prepare_episode(_default_ctrl(), GuardianConfig())
+
+    # 4. High 2: feedback_source="analog" fails closed on analog error unless opted in.
+    sim.wire.override_analog_status = "i2c_nack"
+    with pytest.raises(ProtocolError, match="refusing silent fallback"):
+        sim.coordinator.execute_step(
+            2009, 0, 12000, arm=1, mode=0, sync_feedback=True, feedback_source="analog"
+        )
+    rec_fb = sim.coordinator.execute_step(
+        2009,
+        1,
+        12000,
+        arm=1,
+        mode=0,
+        sync_feedback=True,
+        feedback_source="analog",
+        allow_digital_fallback=True,
+    )
+    assert rec_fb["actual_feedback_source"] == "digital_fallback"
+    assert rec_fb["feedback_degraded"] is True
+    sim.wire.override_analog_status = None
+
+    # 5. Medium 5: Board1Client.ctrl_reset() clears _pending_sync.
+    sim.board1.step(2009, 2, 12000, 1, 0)
+    sim.board1.ctrl_reset()
+    with pytest.raises(ProtocolOrderError, match="preceding STEP"):
+        sim.board1.sync_delivered(8.0)
+
+    # 6. Medium 4: blind-mode 1-5 edges @ mid-scale (100 Hz) triggers FAULT_FREQ_DRIFT,
+    #    while near-rail sparse 1-5 edges (duty=3/1023, ~0.01 V) produces zero false alarms.
+    sim_lf = PhysicsDualBoardSim()
+    sim_lf.coordinator.handshake()
+    sim_lf.coordinator.prepare_episode(_default_ctrl(), GuardianConfig())
+    orig_cap = sim_lf.t2._simulate_gpio1_capture
+    # 100 Hz half-period = 5 ms -> 2 edges, period_us = 0.0 (period_count < 2), mid-scale V = 1.65 V.
+    monkeypatch.setattr(sim_lf.t2, "_simulate_gpio1_capture", lambda d, f: (2, 0.0, 0.0, 50.0, 0))
+    sim_lf.wire.override_voltage_v = 1.65
+    rec_lf = sim_lf.coordinator.execute_step(2009, 0, 12000, arm=3, mode=0, iso_u_mu_min=60.0, blind_guardian=True)
+    assert rec_lf["board2"]["step_fault_flag"] & FAULT_FREQ_DRIFT
+
+    sim_nr = PhysicsDualBoardSim()
+    sim_nr.coordinator.handshake()
+    sim_nr.coordinator.prepare_episode(_default_ctrl(), GuardianConfig())
+    monkeypatch.setattr(sim_nr.t2, "_simulate_gpio1_capture", lambda d, f: (2, 0.0, 0.0, 0.3, 0))
+    sim_nr.wire.override_voltage_v = 0.01
+    rec_nr = sim_nr.coordinator.execute_step(2009, 0, 12000, arm=3, mode=0, iso_u_mu_min=0.35, blind_guardian=True)
+    assert not (rec_nr["board2"]["step_fault_flag"] & FAULT_FREQ_DRIFT)
+    monkeypatch.setattr(sim_lf.t2, "_simulate_gpio1_capture", orig_cap)
+
+    # 7. Low 6: _SimBoard2Transport validates CFG and MEASURE bounds cleanly (raw mode).
+    sim_raw = PhysicsDualBoardSim()
+    bad_cfg = _json.loads(sim_raw.t2.send_line("CFG 100 5.0 5.0 3300"))
+    assert bad_cfg["ok"] is False and bad_cfg["err"] == "bad_args"
+    bad_meas = _json.loads(sim_raw.t2.send_line("MEASURE 0 10001"))
+    assert bad_meas["ok"] is False and bad_meas["err"] == "bad_args"
+    bad_meas2 = _json.loads(sim_raw.t2.send_line("MEASURE -1 5000"))
+    assert bad_meas2["ok"] is False and bad_meas2["err"] == "bad_args"
+
+    # 8. Medium 3: main() aborts before writing out_path if b2.selftest() fails, calling b1.off().
+    events: list[str] = []
+    out_file = tmp_path / "should_not_exist.jsonl"
+
+    class _FailSelftestSerial:
+        def __init__(self, port: str, *, baud: int = 115200, timeout_s: float = 2.0, boot_wait_s: float = 2.0) -> None:
+            self.port = port
+            self.sim = PhysicsDualBoardSim()
+            if port == "COM15":
+                self.sim.wire.override_analog_status = "i2c_nack"
+            self.inner = self.sim.t1 if port == "COM14" else self.sim.t2
+
+        def send_line(self, cmd: str) -> str:
+            if self.port == "COM14" and "OFF" in cmd:
+                events.append("b1_off")
+            return self.inner.send_line(cmd)
+
+        def close(self) -> None:
+            events.append(f"close_{self.port}")
+
+    monkeypatch.setattr(db_mod, "_PySerialLineTransport", _FailSelftestSerial)
+    with pytest.raises(ProtocolError, match="SELFTEST failed"):
+        main(["--port-board1", "COM14", "--port-board2", "COM15", "--steps", "2", "--out", str(out_file)])
+    assert not out_file.exists()
+    assert "b1_off" in events
+    assert "close_COM14" in events and "close_COM15" in events

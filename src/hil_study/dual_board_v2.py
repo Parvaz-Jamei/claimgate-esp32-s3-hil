@@ -321,6 +321,7 @@ class Board1Client(_FramedSerialClient):
         if data.get("cmd") != "CTRL":
             raise ProtocolError(f"Board 1 CTRL RESET unexpected response: {data}")
         self._ctrl_done = True
+        self._pending_sync = False
         return data
 
     def ctrl(self, params: CtrlParamsV2) -> dict[str, Any]:
@@ -780,6 +781,7 @@ class DualBoardCoordinator:
         iso_u_mu_min: float | None = None,
         sync_feedback: bool = False,
         feedback_source: str = "digital",
+        allow_digital_fallback: bool = False,
     ) -> dict[str, Any]:
         """Run one full two-board step: Board 1 STEP -> Board 2 MEASURE -> optional sync."""
         b1_resp = self.board1.step(
@@ -792,15 +794,29 @@ class DualBoardCoordinator:
         self._seq += 1
 
         sync_resp: dict[str, Any] | None = None
+        actual_feedback_source: str | None = None
+        feedback_degraded = False
         if sync_feedback:
             if feedback_source not in ("digital", "analog"):
                 raise ProtocolError(
                     f"feedback_source must be 'digital' or 'analog', got {feedback_source!r}"
                 )
-            if feedback_source == "analog" and b2_resp["analog_status"] == "ok":
-                u_meas = float(b2_resp["u_meas_analog_mu_min"])
+            if feedback_source == "analog":
+                if b2_resp["analog_status"] == "ok":
+                    u_meas = float(b2_resp["u_meas_analog_mu_min"])
+                    actual_feedback_source = "analog"
+                elif allow_digital_fallback:
+                    u_meas = float(b2_resp["u_meas_digital_mu_min"])
+                    actual_feedback_source = "digital_fallback"
+                    feedback_degraded = True
+                else:
+                    raise ProtocolError(
+                        f"Analog feedback unavailable (analog_status={b2_resp['analog_status']!r}); "
+                        "refusing silent fallback to digital channel (set allow_digital_fallback=True to opt in)."
+                    )
             else:
                 u_meas = float(b2_resp["u_meas_digital_mu_min"])
+                actual_feedback_source = "digital"
             sync_resp = self.board1.sync_delivered(u_meas)
 
         return {
@@ -812,6 +828,8 @@ class DualBoardCoordinator:
             "board1": b1_resp,
             "board2": b2_resp,
             "sync_delivered": sync_resp,
+            "actual_feedback_source": actual_feedback_source,
+            "feedback_degraded": feedback_degraded,
             "bench_executed": self.bench_executed,
             "status_tag": self.status_tag,
         }
@@ -1105,9 +1123,16 @@ class _SimBoard2Transport:
     - Parallel GPIO1 edge capture with R_prot / R_PD voltage divider check.
     """
 
-    def __init__(self, wire: _SharedWireState, *, mac: str = "aa:bb:cc:dd:ee:02") -> None:
+    def __init__(
+        self,
+        wire: _SharedWireState,
+        *,
+        mac: str = "aa:bb:cc:dd:ee:02",
+        i2c_scl_pin: int = 47,
+    ) -> None:
         self._wire = wire
         self.mac = mac
+        self.i2c_scl_pin = i2c_scl_pin
         self.firmware_sha256 = "2" * 64
         self.crc16_mode = False
         self.crc_errors = 0
@@ -1210,7 +1235,7 @@ class _SimBoard2Transport:
                     "mac": self.mac,
                     "capture_pin": 1,
                     "i2c_sda_pin": 14,
-                    "i2c_scl_pin": 13,
+                    "i2c_scl_pin": self.i2c_scl_pin,
                     "ads1115_addr": "0x48",
                     "ads1115_samples": ADS1115_SAMPLES,
                     "ads1115_cfg_hex": "0xC3E3",
@@ -1249,7 +1274,7 @@ class _SimBoard2Transport:
                     "role": ROLE_BOARD2,
                     "capture_pin": 1,
                     "i2c_sda_pin": 14,
-                    "i2c_scl_pin": 13,
+                    "i2c_scl_pin": self.i2c_scl_pin,
                     "ads1115_addr": "0x48",
                     "analog_status": a_status,
                     "adc_raw": raw_code,
@@ -1297,10 +1322,24 @@ class _SimBoard2Transport:
             toks = line.split()[1:]
             if len(toks) != 4:
                 return self._emit({"ok": False, "cmd": "CFG", "err": "bad_args"})
-            self.settle_us = int(toks[0])
-            self.duty_tol_pct = float(toks[1])
-            self.ch_disagree_pct = float(toks[2])
-            self.vref_mv = int(toks[3])
+            try:
+                settle_us = int(toks[0])
+                duty_tol = float(toks[1])
+                ch_tol = float(toks[2])
+                vref_mv = int(toks[3])
+            except ValueError:
+                return self._emit({"ok": False, "cmd": "CFG", "err": "bad_args"})
+            if (
+                not (MIN_GUARDIAN_SETTLE_US <= settle_us <= MAX_GUARDIAN_SETTLE_US)
+                or not (math.isfinite(duty_tol) and 0.5 < duty_tol <= 50.0)
+                or not (math.isfinite(ch_tol) and 0.5 < ch_tol <= 50.0)
+                or not (MIN_GUARDIAN_VREF_MV <= vref_mv <= MAX_GUARDIAN_VREF_MV)
+            ):
+                return self._emit({"ok": False, "cmd": "CFG", "err": "bad_args"})
+            self.settle_us = settle_us
+            self.duty_tol_pct = duty_tol
+            self.ch_disagree_pct = ch_tol
+            self.vref_mv = vref_mv
             return self._emit(
                 {
                     "ok": True,
@@ -1317,8 +1356,13 @@ class _SimBoard2Transport:
             toks = line.split()[1:]
             if len(toks) != 2:
                 return self._emit({"ok": False, "cmd": "MEASURE", "err": "bad_args"})
-            seq = int(toks[0])
-            expected_x100 = int(toks[1])
+            try:
+                seq = int(toks[0])
+                expected_x100 = int(toks[1])
+            except ValueError:
+                return self._emit({"ok": False, "cmd": "MEASURE", "err": "bad_args"})
+            if not (0 <= seq <= 2_147_483_647) or not (-1 <= expected_x100 <= 10_000):
+                return self._emit({"ok": False, "cmd": "MEASURE", "err": "bad_args"})
             blind = expected_x100 < 0
             expected_pct = -1.0 if blind else (expected_x100 / 100.0)
             vref_v = self.vref_mv / 1000.0
@@ -1356,6 +1400,15 @@ class _SimBoard2Transport:
                         step_fault_flag |= FAULT_NO_EDGES
                         guard_fault = "stuck"
                 elif period_us > 0.0 and (period_us < PERIOD_MIN_US or period_us > PERIOD_MAX_US):
+                    step_fault_flag |= FAULT_FREQ_DRIFT
+                    guard_fault = "freq_drift"
+                elif (
+                    edges < 6
+                    and a_status == "ok"
+                    and BLIND_MIDSCALE_MARGIN_V <= v_v <= (vref_v - BLIND_MIDSCALE_MARGIN_V)
+                ):
+                    # Mirror board2.ino: 1-5 edges in 10 ms at mid-scale analog voltage
+                    # flags low-frequency drift (50-250 Hz) without near-rail false alarms.
                     step_fault_flag |= FAULT_FREQ_DRIFT
                     guard_fault = "freq_drift"
             else:
@@ -1460,11 +1513,13 @@ class PhysicsDualBoardSim:
 class _PySerialLineTransport:
     """Thin live pyserial adapter (lazy import so unit tests require no serial port)."""
 
-    def __init__(self, port: str, *, baud: int = 115200, timeout_s: float = 2.0, boot_wait_s: float = 0.25) -> None:
+    def __init__(self, port: str, *, baud: int = 115200, timeout_s: float = 2.0, boot_wait_s: float = 2.0) -> None:
         import serial  # type: ignore[import-not-found,import-untyped]
 
+        if boot_wait_s < 0.0 or not math.isfinite(boot_wait_s):
+            raise ValueError(f"boot_wait_s must be finite and >= 0.0, got {boot_wait_s!r}")
         self._ser = serial.Serial(port=port, baudrate=baud, timeout=timeout_s)
-        # Allow USB-UART auto-reset chatter to settle and discard stale boot bytes.
+        # ESP32-S3 USB-UART DTR/RTS reset + ROM bootloader + setup() takes ~0.6-1.8 s.
         if boot_wait_s > 0.0:
             time.sleep(boot_wait_s)
         self._ser.reset_input_buffer()
@@ -1517,8 +1572,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         raise SystemExit(
             f"FAIL-CLOSED: --port-board1 and --port-board2 must be distinct serial ports (both {p1!r})."
         )
-    if args.steps < 1:
-        raise SystemExit(f"FAIL-CLOSED: --steps must be >= 1, got {args.steps}.")
+    if args.steps < 1 or args.steps > MAX_STEP_INDEX_V2 + 1:
+        raise SystemExit(
+            f"FAIL-CLOSED: --steps must be in [1, {MAX_STEP_INDEX_V2 + 1}], got {args.steps}."
+        )
     if args.baud <= 0:
         raise SystemExit(f"FAIL-CLOSED: --baud must be > 0, got {args.baud}.")
     if not (0 <= args.seed <= 2_147_483_647):
@@ -1548,6 +1605,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         prov = coord.handshake(use_crc16=not args.raw_framing)
         try:
+            st = b2.selftest()
+            if st.get("pass") is not True:
+                raise ProtocolError(
+                    f"Board 2 SELFTEST failed (analog_status={st.get('analog_status')!r}, "
+                    f"overrange={st.get('overrange')!r}); aborting bench run."
+                )
             coord.prepare_episode()
             args.out.parent.mkdir(parents=True, exist_ok=True)
             with args.out.open("w", encoding="utf-8") as fh:

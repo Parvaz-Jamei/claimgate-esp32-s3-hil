@@ -812,6 +812,12 @@ void handle_measure(char *args) {
     } else {
       if (cap.period_us > 0.0 && (cap.period_us < PERIOD_MIN_US || cap.period_us > PERIOD_MAX_US)) {
         step_fault_flag |= FAULT_FREQ_DRIFT;
+      } else if (cap.edges < 6u && analog_st.ready &&
+                 analog_st.voltage_v >= BLIND_MIDSCALE_MARGIN_V &&
+                 analog_st.voltage_v <= (vref_v - BLIND_MIDSCALE_MARGIN_V)) {
+        // 1-5 edges in 10 ms at mid-scale analog voltage cannot be healthy 1 kHz PWM (19-22 edges);
+        // catches 50-250 Hz low-frequency drift without false alarms on near-rail sparse glitches.
+        step_fault_flag |= FAULT_FREQ_DRIFT;
       }
       if (cap.edges >= 6u) {
         step_guard.observePulseWindow(cap.edges, cap.window_us, cap.end_us);
