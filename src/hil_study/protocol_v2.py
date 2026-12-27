@@ -40,6 +40,12 @@ ISO_U_X1000_MAX_V2 = 120_000
 PWM_MAX_DUTY_V2 = 1023
 ANALOG_SETTLE_MIN_US = 2_000
 ANALOG_SETTLE_MAX_US = 500_000
+DEFAULT_ANALOG_SETTLE_US_BY_TRANSPORT: dict[str, int] = {
+    "single_board_pwm": 0,
+    "pwm_rc_ads1115": 50_000,
+    "mcp4725_dac_ads1115": 5_000,
+}
+_ANALOG_TRANSPORTS: frozenset[str] = frozenset({"pwm_rc_ads1115", "mcp4725_dac_ads1115"})
 ALPHA_V2 = 0.05
 FAMILY_A_SIZE_V2 = 3
 
@@ -112,17 +118,16 @@ class CtrlParamsV2:
     hypo_cutoff_mg_dl: float
     u_basal_mu_min: float
     analog_settle_us: int | None = None
+    allow_zero_analog_settle: bool = True
 
     def __post_init__(self) -> None:
         for name, (lo, hi) in _CTRL_BOUNDS.items():
             val = _require_finite_float(name, getattr(self, name), minimum=lo, maximum=hi)
             object.__setattr__(self, name, val)
         if self.analog_settle_us is not None:
-            settle = _require_strict_int(
-                "analog_settle_us",
+            settle = _validate_analog_settle_us(
                 self.analog_settle_us,
-                minimum=ANALOG_SETTLE_MIN_US,
-                maximum=ANALOG_SETTLE_MAX_US,
+                allow_zero=self.allow_zero_analog_settle,
             )
             object.__setattr__(self, "analog_settle_us", settle)
 
@@ -135,6 +140,20 @@ class CtrlParamsV2:
             "hypo_cutoff_mg_dl": self.hypo_cutoff_mg_dl,
             "u_basal_mu_min": self.u_basal_mu_min,
         }
+
+
+def _validate_analog_settle_us(
+    value: object,
+    *,
+    allow_zero: bool,
+    name: str = "analog_settle_us",
+) -> int:
+    ival = _require_strict_int(name, value, maximum=ANALOG_SETTLE_MAX_US)
+    if allow_zero and ival == 0:
+        return 0
+    if ival < ANALOG_SETTLE_MIN_US:
+        raise ProtocolError(f"Field {name!r} must be >= {ANALOG_SETTLE_MIN_US}, got {ival}.")
+    return ival
 
 
 def _require_strict_int(
@@ -250,11 +269,16 @@ class HilV2Client:
         self.crc16_enabled: bool = False
         self.reset_done: bool = False
         self.ctrl_configured: bool = False
+        self.transport_mode: str | None = None
+        self.analog_path_enabled: bool | None = None
         self.last_ctrl_echo: dict[str, float] | None = None
         self.last_analog_settle_us: int | None = None
         self.host_crc_errors: int = 0
         if crc16:
             self.set_frame_mode("CRC16")
+
+    def _allow_zero_analog_settle(self) -> bool:
+        return not (self.analog_path_enabled is True or self.transport_mode in _ANALOG_TRANSPORTS)
 
     def _decode_json_line(self, raw_line: str, *, expect_crc16: bool) -> dict[str, Any]:
         if not raw_line:
@@ -308,8 +332,20 @@ class HilV2Client:
         _require_finite_float("cpu_mhz", _require_key(msg, "cpu_mhz"), minimum=1e-6)
         _require_nonempty_str("firmware_sha256", _require_key(msg, "firmware_sha256"))
         _require_nonempty_str("reset_reason", _require_key(msg, "reset_reason"))
-        _require_nonempty_str("transport_mode", _require_key(msg, "transport_mode"))
+        transport_mode = _require_nonempty_str("transport_mode", _require_key(msg, "transport_mode"))
         _require_strict_bool("session_fault_latched", _require_key(msg, "session_fault_latched"))
+        if "analog_path_enabled" in msg:
+            self.analog_path_enabled = _require_strict_bool(
+                "analog_path_enabled", msg["analog_path_enabled"]
+            )
+        else:
+            self.analog_path_enabled = transport_mode in _ANALOG_TRANSPORTS
+        self.transport_mode = transport_mode
+        if "analog_settle_us" in msg:
+            self.last_analog_settle_us = _validate_analog_settle_us(
+                msg["analog_settle_us"],
+                allow_zero=self._allow_zero_analog_settle(),
+            )
         if "crc_errors" in msg:
             _require_strict_int("crc_errors", msg["crc_errors"], minimum=0)
         return msg
@@ -366,16 +402,22 @@ class HilV2Client:
             raise ProtocolError("RESET failed to clear session_fault_latched.")
         ctrl_echo = _validate_ctrl_echo(_require_key(msg, "ctrl"))
         self.last_ctrl_echo = ctrl_echo
+        out: dict[str, Any] = {
+            "ok": True,
+            "cmd": "RESET",
+            "session_fault_latched": False,
+            "ctrl": ctrl_echo,
+        }
         if "analog_settle_us" in msg:
-            self.last_analog_settle_us = _require_strict_int(
-                "analog_settle_us",
+            settle = _validate_analog_settle_us(
                 msg["analog_settle_us"],
-                minimum=ANALOG_SETTLE_MIN_US,
-                maximum=ANALOG_SETTLE_MAX_US,
+                allow_zero=self._allow_zero_analog_settle(),
             )
+            self.last_analog_settle_us = settle
+            out["analog_settle_us"] = settle
         self.reset_done = True
         self.ctrl_configured = False
-        return {"ok": True, "cmd": "RESET", "session_fault_latched": False, "ctrl": ctrl_echo}
+        return out
 
     def ctrl_reset(self) -> dict[str, Any]:
         msg = self._transact("CTRL RESET", expected_cmd="CTRL")
@@ -383,11 +425,9 @@ class HilV2Client:
         if action != "reset":
             raise ProtocolError(f"Expected CTRL RESET action='reset', got {action!r}.")
         ctrl_echo = _validate_ctrl_echo(_require_key(msg, "ctrl"))
-        settle = _require_strict_int(
-            "analog_settle_us",
+        settle = _validate_analog_settle_us(
             _require_key(msg, "analog_settle_us"),
-            minimum=ANALOG_SETTLE_MIN_US,
-            maximum=ANALOG_SETTLE_MAX_US,
+            allow_zero=self._allow_zero_analog_settle(),
         )
         self.last_ctrl_echo = ctrl_echo
         self.last_analog_settle_us = settle
@@ -414,6 +454,7 @@ class HilV2Client:
     ) -> dict[str, Any]:
         if not self.reset_done:
             raise ProtocolOrderError("RESET must be called before CTRL.")
+        allow_zero = self._allow_zero_analog_settle()
         params = CtrlParamsV2(
             kp=kp,
             kd=kd,
@@ -422,6 +463,7 @@ class HilV2Client:
             hypo_cutoff_mg_dl=hypo_cutoff_mg_dl,
             u_basal_mu_min=u_basal_mu_min,
             analog_settle_us=analog_settle_us,
+            allow_zero_analog_settle=allow_zero,
         )
         parts = [
             "CTRL",
@@ -444,11 +486,9 @@ class HilV2Client:
                 )
         echoed_settle: int | None = None
         if "analog_settle_us" in msg:
-            echoed_settle = _require_strict_int(
-                "analog_settle_us",
+            echoed_settle = _validate_analog_settle_us(
                 msg["analog_settle_us"],
-                minimum=ANALOG_SETTLE_MIN_US,
-                maximum=ANALOG_SETTLE_MAX_US,
+                allow_zero=allow_zero,
             )
             if params.analog_settle_us is not None and echoed_settle != params.analog_settle_us:
                 raise ProtocolError(
@@ -555,7 +595,10 @@ class MockFirmwareV2Transport:
         self.overflows = 0
         self.session_fault_latched = False
         self.ctrl = dict(DEFAULT_CTRL_PARAMS_V2)
-        self.analog_settle_us = ANALOG_SETTLE_MIN_US
+        self.analog_settle_us = DEFAULT_ANALOG_SETTLE_US_BY_TRANSPORT.get(
+            transport_mode,
+            ANALOG_SETTLE_MIN_US,
+        )
         self.has_prev_g = False
         self.prev_g = 0.0
         self.s1_hat_mu = 0.0
@@ -624,6 +667,7 @@ class MockFirmwareV2Transport:
                     "transport_mode": self.transport_mode,
                     "edge_capture_enabled": True,
                     "analog_path_enabled": self.transport_mode != "single_board_pwm",
+                    "analog_settle_us": self.analog_settle_us,
                     "max_step": MAX_STEP_INDEX_V2,
                     "mac": self.mac,
                     "swarm_lib_version": "0.13.0",
@@ -633,6 +677,7 @@ class MockFirmwareV2Transport:
                     "guard_min_hz": 850,
                     "guard_max_hz": 1150,
                     "session_fault_latched": self.session_fault_latched,
+                    "ctrl": dict(self.ctrl),
                 }
             )
         if line == "SELFTEST":
@@ -678,7 +723,10 @@ class MockFirmwareV2Transport:
             )
         if line == "CTRL RESET":
             self.ctrl = dict(DEFAULT_CTRL_PARAMS_V2)
-            self.analog_settle_us = ANALOG_SETTLE_MIN_US
+            self.analog_settle_us = DEFAULT_ANALOG_SETTLE_US_BY_TRANSPORT.get(
+                self.transport_mode,
+                ANALOG_SETTLE_MIN_US,
+            )
             return self._emit(
                 {
                     "ok": True,
@@ -693,11 +741,18 @@ class MockFirmwareV2Transport:
             if len(toks) not in (6, 7):
                 return self._emit({"ok": False, "cmd": "CTRL", "err": "bad_args"})
             vals = [float(t) for t in toks[:6]]
+            next_settle = self.analog_settle_us
+            if len(toks) == 7:
+                next_settle = int(toks[6])
+                is_analog = self.transport_mode in _ANALOG_TRANSPORTS
+                valid_zero = (not is_analog) and next_settle == 0
+                valid_range = ANALOG_SETTLE_MIN_US <= next_settle <= ANALOG_SETTLE_MAX_US
+                if not (valid_zero or valid_range):
+                    return self._emit({"ok": False, "cmd": "CTRL", "err": "bad_args"})
             keys = ("kp", "kd", "k_iob", "iob_tau_min", "hypo_cutoff_mg_dl", "u_basal_mu_min")
             for k, v in zip(keys, vals, strict=True):
                 self.ctrl[k] = v
-            if len(toks) == 7:
-                self.analog_settle_us = int(toks[6])
+            self.analog_settle_us = next_settle
             return self._emit(
                 {
                     "ok": True,

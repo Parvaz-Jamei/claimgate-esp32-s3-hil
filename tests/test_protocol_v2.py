@@ -12,7 +12,6 @@ fails closed without coercing missing or malformed telemetry fields.
 from __future__ import annotations
 
 import pytest
-
 from hil_study.protocol_v2 import (
     ALPHA_V2,
     DEFAULT_CTRL_PARAMS_V2,
@@ -167,3 +166,48 @@ def test_protocol_v2_error_parsing_and_invalid_char() -> None:
     # Reject boolean masquerading as int counter.
     with pytest.raises(ProtocolError):
         parse_v2_error({"ok": False, "err": "bad_crc", "crc_errors": True})
+
+
+def test_protocol_v2_analog_settle_us_by_transport() -> None:
+    # single_board_pwm defaults to 0 us and allows 0 on reset / ctrl_reset / set_ctrl.
+    mock_pwm = MockFirmwareV2Transport(transport_mode="single_board_pwm")
+    c_pwm = HilV2Client(mock_pwm)
+    h_pwm = c_pwm.hello()
+    assert h_pwm["analog_settle_us"] == 0
+    assert h_pwm["analog_path_enabled"] is False
+    rst_pwm = c_pwm.reset()
+    assert rst_pwm["analog_settle_us"] == 0
+    assert c_pwm.last_analog_settle_us == 0
+    cr_pwm = c_pwm.ctrl_reset()
+    assert cr_pwm["analog_settle_us"] == 0
+    cfg_pwm = c_pwm.set_ctrl(0.40, 4.00, 0.030, 55.0, 95.0, 8.0, analog_settle_us=0)
+    assert cfg_pwm["analog_settle_us"] == 0
+    with pytest.raises(ProtocolError, match="analog_settle_us"):
+        c_pwm.set_ctrl(0.40, 4.00, 0.030, 55.0, 95.0, 8.0, analog_settle_us=1000)
+
+    # pwm_rc_ads1115 defaults to 50_000 us (5 * 10 ms) and rejects 0.
+    mock_rc = MockFirmwareV2Transport(transport_mode="pwm_rc_ads1115")
+    c_rc = HilV2Client(mock_rc)
+    h_rc = c_rc.hello()
+    assert h_rc["analog_settle_us"] == 50_000
+    assert h_rc["analog_path_enabled"] is True
+    assert c_rc.reset()["analog_settle_us"] == 50_000
+    assert c_rc.ctrl_reset()["analog_settle_us"] == 50_000
+    with pytest.raises(ProtocolError, match=">= 2000"):
+        c_rc.set_ctrl(0.40, 4.00, 0.030, 55.0, 95.0, 8.0, analog_settle_us=0)
+
+    # mcp4725_dac_ads1115 defaults to 5_000 us and rejects 0.
+    mock_dac = MockFirmwareV2Transport(transport_mode="mcp4725_dac_ads1115")
+    c_dac = HilV2Client(mock_dac)
+    h_dac = c_dac.hello()
+    assert h_dac["analog_settle_us"] == 5_000
+    assert h_dac["analog_path_enabled"] is True
+    assert c_dac.reset()["analog_settle_us"] == 5_000
+    assert c_dac.ctrl_reset()["analog_settle_us"] == 5_000
+    with pytest.raises(ProtocolError, match=">= 2000"):
+        c_dac.set_ctrl(0.40, 4.00, 0.030, 55.0, 95.0, 8.0, analog_settle_us=0)
+
+    # If analog hardware erroneously echoes 0 on RESET after HELLO, client fails closed.
+    mock_rc.analog_settle_us = 0
+    with pytest.raises(ProtocolError, match=">= 2000"):
+        c_rc.reset()

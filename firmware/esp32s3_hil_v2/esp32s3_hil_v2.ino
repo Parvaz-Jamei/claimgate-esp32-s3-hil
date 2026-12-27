@@ -8,10 +8,17 @@
 // - ZERO Wi-Fi usage, ZERO analogRead() for PWM loopback, ZERO heap allocation in loop().
 // - Selectable transport modes via compile-time flags:
 //     HIL_V2_TRANSPORT_SINGLE_PWM (default): bare jumper GPIO21 -> GPIO1 edge capture.
-//     HIL_V2_TRANSPORT_PWM_RC_ADS1115: PWM -> RC LPF -> ADS1115 ADC PLUS parallel
-//       digital edge capture on GPIO1 so 2 kHz mode=3 frequency glitches stay detectable.
-//     HIL_V2_TRANSPORT_MCP4725_ADS1115: I2C 12-bit MCP4725 DAC -> ADS1115 ADC (stub hook
-//       marked NOT_RUN until physical DAC/ADC hardware is attached).
+//     HIL_V2_TRANSPORT_PWM_RC_ADS1115: PWM -> RC LPF -> ADS1115 ADC (real I2C Wire
+//       driver, 0xC3E3 single-shot AIN0-GND +/-4.096 V 860 SPS, 8-sample average,
+//       fail-closed) PLUS parallel digital edge capture on GPIO1 so 2 kHz mode=3
+//       frequency glitches stay detectable.
+//       PINOUT WARNING: default I2C pins are HIL_I2C_SDA_PIN=14, HIL_I2C_SCL_PIN=47
+//       (override via -DHIL_I2C_SDA_PIN=... / -DHIL_I2C_SCL_PIN=...). On standard
+//       ESP32-S3 CAM (N16R8) / ESP32S3_EYE boards, GPIO47 is often wired to camera
+//       DVP data line D1 (and SPICLK_P on 1.8 V octal variants); override e.g.
+//       -DHIL_I2C_SCL_PIN=13 when an OV2640 camera module is mounted.
+//     HIL_V2_TRANSPORT_MCP4725_ADS1115: I2C 12-bit MCP4725 DAC -> ADS1115 ADC
+//       (MCP4725 write remains NOT_RUN fail-closed stub until DAC hardware attached).
 //
 // Integrates CodonTraceSwarm 0.13.0 (b1cd7dd):
 // - cts/LoopbackGuard.h: session-wide safety latch (persists until RESET) + per-step guard.
@@ -63,6 +70,34 @@
 #ifndef HIL_V2_TRANSPORT_MCP4725_ADS1115
 #define HIL_V2_TRANSPORT_SINGLE_PWM 1
 #endif
+#endif
+#endif
+
+#if defined(HIL_V2_TRANSPORT_PWM_RC_ADS1115) || defined(HIL_V2_TRANSPORT_MCP4725_ADS1115)
+#include <Wire.h>
+#ifndef HIL_I2C_SDA_PIN
+#define HIL_I2C_SDA_PIN 14
+#endif
+#ifndef HIL_I2C_SCL_PIN
+#define HIL_I2C_SCL_PIN 47
+#endif
+#ifndef HIL_ADS1115_ADDR
+#define HIL_ADS1115_ADDR 0x48
+#endif
+#ifndef HIL_ADS1115_SAMPLES
+#define HIL_ADS1115_SAMPLES 8
+#endif
+#if (HIL_I2C_SDA_PIN == 35) || (HIL_I2C_SDA_PIN == 36) || (HIL_I2C_SDA_PIN == 37) || \
+    (HIL_I2C_SCL_PIN == 35) || (HIL_I2C_SCL_PIN == 36) || (HIL_I2C_SCL_PIN == 37)
+#error "HIL I2C pins must NEVER use GPIO35, GPIO36, or GPIO37 (wired to Octal PSRAM)."
+#endif
+#if (HIL_I2C_SDA_PIN == HIL_I2C_SCL_PIN) || \
+    (HIL_I2C_SDA_PIN == 21) || (HIL_I2C_SDA_PIN == 1) || \
+    (HIL_I2C_SCL_PIN == 21) || (HIL_I2C_SCL_PIN == 1)
+#error "HIL I2C pins must be distinct and must not collide with GPIO21 (PWM) or GPIO1 (capture)."
+#endif
+#if (HIL_ADS1115_SAMPLES < 1) || (HIL_ADS1115_SAMPLES > 64)
+#error "HIL_ADS1115_SAMPLES must be in [1, 64]."
 #endif
 #endif
 
@@ -256,7 +291,7 @@ void pwm_write_duty_hw(uint32_t duty) {
 #endif
 }
 
-// Honest stub hooks for Phase 2 I2C analog peripherals (NOT_RUN until hardware attached).
+// Fail-closed I2C peripheral hooks (ADS1115 real driver; MCP4725 write remains NOT_RUN stub).
 struct AnalogReadStatus {
   bool ready;
   int32_t raw_code;
@@ -264,10 +299,66 @@ struct AnalogReadStatus {
   const char *status;
 };
 
+#if defined(HIL_V2_TRANSPORT_PWM_RC_ADS1115) || defined(HIL_V2_TRANSPORT_MCP4725_ADS1115)
+// TI ADS1115 datasheet (SBAS444) register map & config word:
+// - Address: HIL_ADS1115_ADDR (default 0x48, ADDR tied to GND)
+// - Pointer 0x00 = Conversion register (16-bit big-endian signed two's complement)
+// - Pointer 0x01 = Config register
+// - Config 0xC3E3 = 0b1100_0011_1110_0011:
+//     OS=1 (bit 15: start single conversion; reads 1 when complete)
+//     MUX=100 (bits 14:12: single-ended AIN0 vs GND)
+//     PGA=001 (bits 11:9: +/-4.096 V FSR, 0.125 mV/LSB)
+//     MODE=1 (bit 8: single-shot mode)
+//     DR=111 (bits 7:5: 860 SPS, ~1.163 ms nominal conversion)
+//     COMP_MODE=0, COMP_POL=0, COMP_LAT=0, COMP_QUE=11 (comparator disabled)
+// - 8 samples @ 860 SPS ≈ 9.30 ms (spans ~9.3 cycles of 1 kHz PWM for ripple rejection).
+constexpr uint8_t ADS1115_REG_CONVERSION = 0x00u;
+constexpr uint8_t ADS1115_REG_CONFIG = 0x01u;
+constexpr uint16_t ADS1115_CFG_AIN0_4096_860SPS = 0xC3E3u;
+constexpr double ADS1115_LSB_V = 0.000125;
+constexpr uint32_t ADS1115_CONV_TIMEOUT_US = 5000u;  // >4x nominal 1.163 ms conversion
+constexpr uint32_t I2C_CLOCK_HZ = 400000u;
+constexpr uint16_t I2C_TIMEOUT_MS = 50u;
+
+const char *ads1115_write_reg_u16(uint8_t reg, uint16_t val) {
+  Wire.beginTransmission(static_cast<uint8_t>(HIL_ADS1115_ADDR));
+  Wire.write(reg);
+  Wire.write(static_cast<uint8_t>((val >> 8) & 0xFFu));
+  Wire.write(static_cast<uint8_t>(val & 0xFFu));
+  const uint8_t rc = Wire.endTransmission(true);
+  if (rc == 0u) {
+    return nullptr;
+  }
+  return (rc == 5u) ? "i2c_timeout" : "i2c_nack";
+}
+
+const char *ads1115_read_reg_u16(uint8_t reg, uint16_t *out_val) {
+  Wire.beginTransmission(static_cast<uint8_t>(HIL_ADS1115_ADDR));
+  Wire.write(reg);
+  const uint8_t rc = Wire.endTransmission(true);
+  if (rc != 0u) {
+    return (rc == 5u) ? "i2c_timeout" : "i2c_nack";
+  }
+  const size_t got = Wire.requestFrom(static_cast<uint8_t>(HIL_ADS1115_ADDR),
+                                      static_cast<uint8_t>(2u),
+                                      true);
+  if (got != 2u || Wire.available() < 2) {
+    while (Wire.available() > 0) {
+      (void)Wire.read();
+    }
+    return "i2c_short_read";
+  }
+  const uint8_t hi = static_cast<uint8_t>(Wire.read());
+  const uint8_t lo = static_cast<uint8_t>(Wire.read());
+  *out_val = static_cast<uint16_t>((static_cast<uint16_t>(hi) << 8) | static_cast<uint16_t>(lo));
+  return nullptr;
+}
+#endif
+
 bool analog_dac_write_u(double u_mu_min) {
   (void)u_mu_min;
 #if defined(HIL_V2_TRANSPORT_MCP4725_ADS1115)
-  // NOT_RUN stub: Wire.begin / MCP4725 12-bit write intentionally deferred until bench wiring.
+  // NOT_RUN stub: MCP4725 12-bit DAC write intentionally deferred until bench wiring.
   return false;
 #else
   return true;
@@ -275,10 +366,49 @@ bool analog_dac_write_u(double u_mu_min) {
 }
 
 AnalogReadStatus analog_adc_read_ads1115() {
-  AnalogReadStatus st = {false, 0, 0.0, "NOT_RUN"};
-  if (!ANALOG_PATH_ENABLED) {
-    st.status = "disabled";
+  AnalogReadStatus st = {false, 0, 0.0, "disabled"};
+#if defined(HIL_V2_TRANSPORT_PWM_RC_ADS1115) || defined(HIL_V2_TRANSPORT_MCP4725_ADS1115)
+  int64_t code_sum = 0;
+  for (int i = 0; i < HIL_ADS1115_SAMPLES; ++i) {
+    const char *err = ads1115_write_reg_u16(ADS1115_REG_CONFIG, ADS1115_CFG_AIN0_4096_860SPS);
+    if (err != nullptr) {
+      st.status = err;
+      return st;
+    }
+    const int64_t t_start = esp_timer_get_time();
+    bool conv_done = false;
+    while (static_cast<uint64_t>(esp_timer_get_time() - t_start) < ADS1115_CONV_TIMEOUT_US) {
+      // 200 us delay clears ~25 us startup OS transition before first poll.
+      delayMicroseconds(200);
+      uint16_t cfg = 0u;
+      err = ads1115_read_reg_u16(ADS1115_REG_CONFIG, &cfg);
+      if (err != nullptr) {
+        st.status = err;
+        return st;
+      }
+      if ((cfg & 0x8000u) != 0u) {
+        conv_done = true;
+        break;
+      }
+    }
+    if (!conv_done) {
+      st.status = "i2c_timeout";
+      return st;
+    }
+    uint16_t raw_u16 = 0u;
+    err = ads1115_read_reg_u16(ADS1115_REG_CONVERSION, &raw_u16);
+    if (err != nullptr) {
+      st.status = err;
+      return st;
+    }
+    code_sum += static_cast<int64_t>(static_cast<int16_t>(raw_u16));
   }
+  const double avg_code = static_cast<double>(code_sum) / static_cast<double>(HIL_ADS1115_SAMPLES);
+  st.ready = true;
+  st.raw_code = static_cast<int32_t>(std::lround(avg_code));
+  st.voltage_v = avg_code * ADS1115_LSB_V;
+  st.status = "ok";
+#endif
   return st;
 }
 
@@ -700,9 +830,10 @@ void handle_ctrl(char *args) {
     ++p;
   }
   if (*p != '\0') {
-    if (!parse_int_token(&p, &settle_us,
-                         static_cast<long>(MIN_ANALOG_SETTLE_US),
-                         static_cast<long>(MAX_ANALOG_SETTLE_US))) {
+    const long min_settle = ANALOG_PATH_ENABLED ? static_cast<long>(MIN_ANALOG_SETTLE_US) : 0L;
+    if (!parse_int_token(&p, &settle_us, min_settle, static_cast<long>(MAX_ANALOG_SETTLE_US)) ||
+        (!ANALOG_PATH_ENABLED && settle_us > 0L &&
+         settle_us < static_cast<long>(MIN_ANALOG_SETTLE_US))) {
       emit_json("{\"ok\":false,\"cmd\":\"CTRL\",\"err\":\"bad_args\"}");
       return;
     }
@@ -1071,6 +1202,10 @@ void setup() {
   pinMode(PIN_CAPTURE_IN, INPUT_PULLDOWN);
   attachInterrupt(digitalPinToInterrupt(PIN_CAPTURE_IN), on_capture_edge, CHANGE);
   pwm_init_hw();
+#if defined(HIL_V2_TRANSPORT_PWM_RC_ADS1115) || defined(HIL_V2_TRANSPORT_MCP4725_ADS1115)
+  Wire.setTimeOut(I2C_TIMEOUT_MS);
+  Wire.begin(HIL_I2C_SDA_PIN, HIL_I2C_SCL_PIN, I2C_CLOCK_HZ);
+#endif
   delay(100);
 }
 
