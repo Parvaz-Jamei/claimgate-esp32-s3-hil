@@ -303,3 +303,35 @@ def test_single_board_main_writes_incomplete_summary_on_midrun_error(
     assert summary["steps_requested"] == 3
     assert summary["steps_written"] == 1
     assert "simulated single-board mid-run fault" in summary["error"]
+
+
+def test_single_board_serial_transport_closes_on_boot_wait_interrupt(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    closed_state = {"closed": False}
+
+    class _InterruptPySerial:
+        def __init__(
+            self,
+            *,
+            port: str,
+            baudrate: int,
+            timeout: float,
+            write_timeout: float | None = None,
+        ) -> None:
+            return None
+
+        def reset_input_buffer(self) -> None:
+            return None
+
+        def close(self) -> None:
+            closed_state["closed"] = True
+
+    def _interrupt_sleep(_secs: float) -> None:
+        raise KeyboardInterrupt("simulated ctrl-c during boot wait")
+
+    monkeypatch.setitem(sys.modules, "serial", types.SimpleNamespace(Serial=_InterruptPySerial))
+    monkeypatch.setattr(sb_mod.time, "sleep", _interrupt_sleep)
+    with pytest.raises(KeyboardInterrupt, match="simulated ctrl-c"):
+        sb_mod._SingleBoardSerialTransport("COM9", boot_wait_s=0.5)
+    assert closed_state["closed"] is True

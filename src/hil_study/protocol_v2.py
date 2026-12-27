@@ -57,6 +57,8 @@ POWER_SPEC_V2: dict[str, object] = {
     "alternative": "two-sided",
 }
 
+DEFAULT_G_TARGET_MG_DL_V2 = 110.0
+
 DEFAULT_CTRL_PARAMS_V2: dict[str, float] = {
     "kp": 0.40,
     "kd": 4.00,
@@ -262,6 +264,14 @@ def _validate_ctrl_echo(ctrl_obj: object, name: str = "ctrl") -> dict[str, float
     out: dict[str, float] = {}
     for key, (lo, hi) in _CTRL_BOUNDS.items():
         out[key] = _require_finite_float(f"{name}.{key}", _require_key(ctrl_obj, key), minimum=lo, maximum=hi)
+    if "g_target_mg_dl" in ctrl_obj:
+        g_target = _require_finite_float(
+            f"{name}.g_target_mg_dl", ctrl_obj["g_target_mg_dl"], minimum=0.0, maximum=1000.0
+        )
+        if not math.isclose(g_target, DEFAULT_G_TARGET_MG_DL_V2, rel_tol=0.0, abs_tol=1e-4):
+            raise ProtocolError(
+                f"Field {name!r}.g_target_mg_dl mismatch: expected {DEFAULT_G_TARGET_MG_DL_V2}, got {g_target}."
+            )
     return out
 
 
@@ -375,6 +385,22 @@ class HilV2Client:
                     "pass": _require_strict_bool(f"points[{idx}].pass", _require_key(pt, "pass")),
                 }
             )
+        expected_pass = all(p["pass"] for p in parsed_points)
+        if overall_pass != expected_pass:
+            raise ProtocolError(
+                f"SELFTEST overall pass={overall_pass} inconsistent with point results "
+                f"{[p['pass'] for p in parsed_points]!r}."
+            )
+        expected_sweeps = (0.0, 25.0, 50.0, 75.0, 100.0)
+        got_duties = [p["duty_cmd"] for p in parsed_points]
+        if len({round(d, 2) for d in got_duties}) != 5 or any(
+            not math.isclose(got, exp, rel_tol=0.0, abs_tol=0.1)
+            for got, exp in zip(sorted(got_duties), expected_sweeps, strict=True)
+        ):
+            raise ProtocolError(
+                f"SELFTEST duty_cmd sweep {got_duties!r} does not cover distinct expected points "
+                f"{expected_sweeps!r}."
+            )
         return {"ok": True, "cmd": "SELFTEST", "points": parsed_points, "pass": overall_pass}
 
     def wdt_test(self) -> dict[str, Any]:
@@ -415,6 +441,12 @@ class HilV2Client:
         if latched:
             raise ProtocolError("RESET failed to clear session_fault_latched.")
         ctrl_echo = _validate_ctrl_echo(_require_key(msg, "ctrl"))
+        if self.ctrl_configured and self.last_ctrl_echo is not None:
+            for key, prev_val in self.last_ctrl_echo.items():
+                if not math.isclose(ctrl_echo[key], prev_val, rel_tol=0.0, abs_tol=1e-4):
+                    raise ProtocolError(
+                        f"RESET ctrl echo mismatch for {key}: expected {prev_val}, echoed {ctrl_echo[key]}."
+                    )
         self.last_ctrl_echo = ctrl_echo
         out: dict[str, Any] = {
             "ok": True,
@@ -439,6 +471,11 @@ class HilV2Client:
         if action != "reset":
             raise ProtocolError(f"Expected CTRL RESET action='reset', got {action!r}.")
         ctrl_echo = _validate_ctrl_echo(_require_key(msg, "ctrl"))
+        for key, default_val in DEFAULT_CTRL_PARAMS_V2.items():
+            if not math.isclose(ctrl_echo[key], default_val, rel_tol=0.0, abs_tol=1e-4):
+                raise ProtocolError(
+                    f"CTRL RESET echo mismatch for {key}: expected {default_val}, echoed {ctrl_echo[key]}."
+                )
         settle = _validate_analog_settle_us(
             _require_key(msg, "analog_settle_us"),
             allow_zero=self._allow_zero_analog_settle(),
@@ -700,7 +737,7 @@ class MockFirmwareV2Transport:
                     "guard_min_hz": 850,
                     "guard_max_hz": 1150,
                     "session_fault_latched": self.session_fault_latched,
-                    "ctrl": dict(self.ctrl),
+                    "ctrl": {**self.ctrl, "g_target_mg_dl": DEFAULT_G_TARGET_MG_DL_V2},
                 }
             )
         if line == "SELFTEST":
@@ -753,7 +790,7 @@ class MockFirmwareV2Transport:
                     "ok": True,
                     "cmd": "RESET",
                     "session_fault_latched": False,
-                    "ctrl": dict(self.ctrl),
+                    "ctrl": {**self.ctrl, "g_target_mg_dl": DEFAULT_G_TARGET_MG_DL_V2},
                     "analog_settle_us": self.analog_settle_us,
                 }
             )
@@ -768,7 +805,7 @@ class MockFirmwareV2Transport:
                     "ok": True,
                     "cmd": "CTRL",
                     "action": "reset",
-                    "ctrl": dict(self.ctrl),
+                    "ctrl": {**self.ctrl, "g_target_mg_dl": DEFAULT_G_TARGET_MG_DL_V2},
                     "analog_settle_us": self.analog_settle_us,
                 }
             )
@@ -793,7 +830,7 @@ class MockFirmwareV2Transport:
                 {
                     "ok": True,
                     "cmd": "CTRL",
-                    "ctrl": dict(self.ctrl),
+                    "ctrl": {**self.ctrl, "g_target_mg_dl": DEFAULT_G_TARGET_MG_DL_V2},
                     "analog_settle_us": self.analog_settle_us,
                 }
             )

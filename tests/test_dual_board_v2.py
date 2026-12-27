@@ -892,3 +892,173 @@ def test_dual_board_echo_checks_calibration_serial_and_pulse_span(
     # Zero/single-edge fallback catches stuck wire and ultra-low frequency.
     assert db_mod.observe_pulse_window_cycles(0, 10_000, periods=0, period_sum_us=0) is False
     assert db_mod.observe_pulse_window_cycles(2, 10_000, periods=0, period_sum_us=0) is False
+
+
+def test_per_cycle_period_bounds_measure_validation_serial_close_and_cli(
+    monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    import json as _json
+    import sys as _sys
+    import types as _types
+
+    import hil_study.dual_board_v2 as db_mod
+    from hil_study.transport_interface import PwmRcAds1115Transport
+
+    # 1. Exact reciprocal bounds in PwmRcAds1115Transport match board2.ino and dual_board_v2.py.
+    assert PwmRcAds1115Transport.period_min_us == pytest.approx(1_000_000.0 / 1150.0, rel=0.0, abs=1e-12)
+    assert PwmRcAds1115Transport.period_max_us == pytest.approx(1_000_000.0 / 850.0, rel=0.0, abs=1e-12)
+
+    # 2. Per-cycle min/max bounds catch partial-window 2 kHz glitch, single EMI bounce,
+    #    and single 780 Hz stretched cycle even when reciprocal average stays inside [850, 1150] Hz.
+    partial_2khz = (1000,) * 8 + (500,) * 2  # avg = 900 us = 1111.11 Hz (inside avg band!)
+    assert db_mod.observe_pulse_window_cycles(
+        2 * len(partial_2khz), 10_000, periods=len(partial_2khz), period_sum_us=sum(partial_2khz)
+    ) is True
+    assert db_mod.observe_pulse_window_cycles(
+        2 * len(partial_2khz),
+        10_000,
+        periods=len(partial_2khz),
+        period_sum_us=sum(partial_2khz),
+        period_min_us=min(partial_2khz),
+        period_max_us=max(partial_2khz),
+    ) is False
+
+    emi_bounce = (1000,) * 9 + (50,)  # avg = 905 us = 1104.97 Hz (inside avg band!)
+    assert db_mod.observe_pulse_window_cycles(
+        2 * len(emi_bounce),
+        10_000,
+        periods=len(emi_bounce),
+        period_sum_us=sum(emi_bounce),
+        period_min_us=min(emi_bounce),
+        period_max_us=max(emi_bounce),
+    ) is False
+
+    stretched_780 = (1000,) * 8 + (1282,)  # avg = 1031.3 us = 969.6 Hz (inside avg band!)
+    assert db_mod.observe_pulse_window_cycles(
+        2 * len(stretched_780),
+        10_000,
+        periods=len(stretched_780),
+        period_sum_us=sum(stretched_780),
+        period_min_us=min(stretched_780),
+        period_max_us=max(stretched_780),
+    ) is False
+
+    # Integer boundary verification: 869 fails, 870 passes; 1176 passes, 1177 fails.
+    assert db_mod.observe_pulse_window_cycles(20, 10_000, periods=10, period_sum_us=10_000, period_min_us=869, period_max_us=1000) is False
+    assert db_mod.observe_pulse_window_cycles(20, 10_000, periods=10, period_sum_us=10_000, period_min_us=870, period_max_us=1000) is True
+    assert db_mod.observe_pulse_window_cycles(20, 10_000, periods=10, period_sum_us=10_000, period_min_us=1000, period_max_us=1176) is True
+    assert db_mod.observe_pulse_window_cycles(20, 10_000, periods=10, period_sum_us=10_000, period_min_us=1000, period_max_us=1177) is False
+
+    # End-to-end through _SimBoard2Transport + Board2GuardianClient.measure().
+    sim = PhysicsDualBoardSim()
+    sim.coordinator.handshake()
+    sim.coordinator.prepare_episode(_default_ctrl(), GuardianConfig())
+    for glitch in (partial_2khz, emi_bounce, stretched_780):
+        sim.wire.cycle_periods_us = glitch
+        rec = sim.coordinator.execute_step(2010, 0, 11000, arm=3, mode=0, iso_u_mu_min=60.0, blind_guardian=True)
+        b2 = rec["board2"]
+        assert b2["step_fault_flag"] & FAULT_FREQ_DRIFT
+        assert b2["guard_fault"] == "period_oob"
+        assert b2["periods"] == len(glitch)
+        assert b2["period_sum_us"] == sum(glitch)
+        assert b2["period_min_us"] == min(glitch)
+        assert b2["period_max_us"] == max(glitch)
+        assert b2["session_fault_latched"] is True
+    sim.wire.cycle_periods_us = None
+
+    # 3. MEASURE backward compatibility without optional cycle keys + validation of bad bounds/non-finite u_meas.
+    orig_b2_send = sim.t2.send_line
+    base_meas = sim.board2.measure(0, expected_duty_pct=None)
+    legacy_meas = {k: v for k, v in base_meas.items() if k not in ("periods", "period_sum_us", "period_min_us", "period_max_us")}
+    monkeypatch.setattr(sim.t2, "send_line", lambda _cmd: sim.t2._emit(legacy_meas))
+    parsed_legacy = sim.board2.measure(0, expected_duty_pct=None)
+    assert "periods" not in parsed_legacy
+
+    inconsistent_meas = dict(base_meas, periods=5, period_min_us=1100, period_max_us=900)
+    monkeypatch.setattr(sim.t2, "send_line", lambda _cmd: sim.t2._emit(inconsistent_meas))
+    with pytest.raises(ProtocolError, match="inconsistent cycle bounds"):
+        sim.board2.measure(0, expected_duty_pct=None)
+
+    orig_b2_client_send = sim.board2._send
+    for u_key in ("u_meas_digital_mu_min", "u_meas_analog_mu_min"):
+        bad_u = dict(base_meas)
+        bad_u[u_key] = float("inf")
+        monkeypatch.setattr(sim.board2, "_send", lambda _cmd, _r=bad_u: _r)
+        with pytest.raises(ProtocolError, match="must be finite"):
+            sim.board2.measure(0, expected_duty_pct=None)
+    monkeypatch.setattr(sim.board2, "_send", orig_b2_client_send)
+    monkeypatch.setattr(sim.t2, "send_line", orig_b2_send)
+
+    # 4. Board1Client.step() rejects out-of-range or bool duty_cmd.
+    valid_b1 = sim.board1.step(2010, 0, 12000, 1, 0)
+    orig_b1_send = sim.t1.send_line
+    for bad_duty in (-1, 1024, True):
+        bad_b1 = dict(valid_b1, duty_cmd=bad_duty)
+        monkeypatch.setattr(sim.t1, "send_line", lambda _cmd, _b=bad_b1: sim.t1._emit(_b))
+        with pytest.raises(ProtocolError, match="duty_cmd"):
+            sim.board1.step(2010, 0, 12000, 1, 0)
+    monkeypatch.setattr(sim.t1, "send_line", orig_b1_send)
+
+    # 5. _PySerialLineTransport closes port on KeyboardInterrupt during boot_wait_s.
+    closed_flag = {"closed": False}
+
+    class _InterruptSerialObj:
+        def __init__(self, *, port: str, baudrate: int, timeout: float, write_timeout: float) -> None:
+            return None
+
+        def reset_input_buffer(self) -> None:
+            return None
+
+        def close(self) -> None:
+            closed_flag["closed"] = True
+
+    def _boom_sleep(_secs: float) -> None:
+        raise KeyboardInterrupt("simulated ctrl-c during boot wait")
+
+    monkeypatch.setitem(_sys.modules, "serial", _types.SimpleNamespace(Serial=_InterruptSerialObj))
+    monkeypatch.setattr(db_mod.time, "sleep", _boom_sleep)
+    with pytest.raises(KeyboardInterrupt, match="simulated ctrl-c"):
+        db_mod._PySerialLineTransport("COM14", boot_wait_s=0.5)
+    assert closed_flag["closed"] is True
+
+    # 6. CLI rejects timeout_s <= cfg_settle_us/1e6 + 0.15 and invalid --rc-tau-ms;
+    #    stores valid --rc-tau-ms in DualBoardProvenance.
+    with pytest.raises(SystemExit, match="cfg_settle_us"):
+        main(["--port-board1", "COM14", "--port-board2", "COM15", "--cfg-settle-us", "500000", "--timeout-s", "0.65"])
+    for bad_tau in ("0", "-2.5", "nan", "inf"):
+        with pytest.raises(SystemExit, match="--rc-tau-ms"):
+            main(["--port-board1", "COM14", "--port-board2", "COM15", "--rc-tau-ms", bad_tau])
+
+    shared_sim = PhysicsDualBoardSim()
+    out_tau = tmp_path / "rc_tau_prov.jsonl"
+
+    class _TauFakeSerial:
+        def __init__(self, port: str, *, baud: int = 115200, timeout_s: float = 2.0, boot_wait_s: float = 2.0) -> None:
+            self.inner = shared_sim.t1 if port == "COM14" else shared_sim.t2
+
+        def send_line(self, cmd: str) -> str:
+            return self.inner.send_line(cmd)
+
+        def close(self) -> None:
+            return None
+
+    monkeypatch.setattr(db_mod, "_PySerialLineTransport", _TauFakeSerial)
+    rc = main(
+        [
+            "--port-board1",
+            "COM14",
+            "--port-board2",
+            "COM15",
+            "--steps",
+            "1",
+            "--rc-tau-ms",
+            "22.5",
+            "--boot-wait-s",
+            "0.0",
+            "--out",
+            str(out_tau),
+        ]
+    )
+    assert rc == 0
+    hdr_tau = _json.loads(out_tau.read_text(encoding="utf-8").splitlines()[0])
+    assert hdr_tau["provenance"]["calibration"]["rc_tau_ms"] == pytest.approx(22.5)

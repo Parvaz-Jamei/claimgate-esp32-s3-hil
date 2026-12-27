@@ -240,8 +240,8 @@ class SingleBoardPWMTransport(BasePreparedTransport):
 class PwmRcAds1115Transport(BasePreparedTransport):
     """Dual-board PWM -> RC LPF -> ADS1115 transport with mandatory parallel digital edge capture."""
 
-    period_min_us: float = 870.0
-    period_max_us: float = 1176.5
+    period_min_us: float = 1_000_000.0 / 1150.0
+    period_max_us: float = 1_000_000.0 / 850.0
 
     def __init__(self, provenance: DualBoardProvenance) -> None:
         if provenance.transport_mode != "pwm_rc_ads1115":

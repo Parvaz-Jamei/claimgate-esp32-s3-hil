@@ -78,10 +78,15 @@ class _SingleBoardSerialTransport:
             timeout=timeout_s,
             write_timeout=timeout_s,
         )
-        # ESP32-S3 USB-UART DTR/RTS reset + ROM bootloader chatter + setup() takes ~0.6-1.8 s.
-        if boot_wait_s > 0.0:
-            time.sleep(boot_wait_s)
-        self._ser.reset_input_buffer()
+        try:
+            # ESP32-S3 USB-UART DTR/RTS reset + ROM bootloader chatter + setup() takes ~0.6-1.8 s.
+            if boot_wait_s > 0.0:
+                time.sleep(boot_wait_s)
+            self._ser.reset_input_buffer()
+        except BaseException:
+            with contextlib.suppress(Exception):
+                self._ser.close()
+            raise
 
     def send_line(self, cmd: str) -> str:
         # Ensure exactly one LF terminator; never emit a double LF after HilV2Client._transact().

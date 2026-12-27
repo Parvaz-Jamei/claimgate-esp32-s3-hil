@@ -134,6 +134,8 @@ def observe_pulse_window_cycles(
     *,
     periods: int = 0,
     period_sum_us: int = 0,
+    period_min_us: int | None = None,
+    period_max_us: int | None = None,
     min_freq_hz: int = int(GUARD_MIN_FREQ_HZ),
     max_freq_hz: int = int(GUARD_MAX_FREQ_HZ),
 ) -> bool:
@@ -143,6 +145,9 @@ def observe_pulse_window_cycles(
     ``min_freq_hz <= (periods * 1_000_000) / period_sum_us <= max_freq_hz``
     using cross-multiplication (zero float rounding), matching
     ``LoopbackGuard::observePulseWindow(2 * periods, period_sum_us, end_us)``.
+    When ``period_min_us`` / ``period_max_us`` are supplied alongside
+    ``periods >= 1``, also enforces per-cycle bounds so partial-window glitches
+    and single EMI bounces cannot hide behind reciprocal averaging.
     Falls back to ``(edges, window_us)`` when ``periods == 0`` or
     ``period_sum_us == 0``.
     """
@@ -156,7 +161,16 @@ def observe_pulse_window_cycles(
         span = window_us
     lo_bound = min_freq_hz * 2 * span
     hi_bound = max_freq_hz * 2 * span
-    return lo_bound <= lhs <= hi_bound
+    if not (lo_bound <= lhs <= hi_bound):
+        return False
+    if periods >= 1:
+        if period_min_us is not None and (period_min_us <= 0 or period_min_us * max_freq_hz < 1_000_000):
+            return False
+        if period_max_us is not None and (period_max_us <= 0 or period_max_us * min_freq_hz > 1_000_000):
+            return False
+        if period_min_us is not None and period_max_us is not None and period_min_us > period_max_us:
+            return False
+    return True
 
 
 @dataclass(frozen=True, slots=True)
@@ -418,6 +432,7 @@ class Board1Client(_FramedSerialClient):
                 f"Board 1 STEP echo mismatch: requested (seed={seed}, step={step_i}, arm={arm}, mode={mode}), "
                 f"got (seed={echo_seed}, step={echo_step}, arm={echo_arm}, mode={echo_mode})"
             )
+        _require_strict_int(data.get("duty_cmd"), "duty_cmd", min_v=0, max_v=PWM_MAX_DUTY_V2)
         self._pending_sync = True
         self._pending_step_index = step_i
         return data
@@ -582,6 +597,25 @@ class Board2GuardianClient(_FramedSerialClient):
             raise ProtocolError(
                 f"Board 2 MEASURE echo mismatch: requested (seq={seq}, blind={req_blind}), "
                 f"got (seq={echo_seq}, blind={echo_blind})"
+            )
+        for u_key in ("u_meas_digital_mu_min", "u_meas_analog_mu_min"):
+            if u_key in data and data[u_key] is not None:
+                _require_finite_float(data[u_key], u_key)
+        for int_key in ("periods", "period_sum_us", "period_min_us", "period_max_us"):
+            if int_key in data and data[int_key] is not None:
+                _require_strict_int(data[int_key], int_key, min_v=0)
+        periods_v = data.get("periods")
+        pmin_v = data.get("period_min_us")
+        pmax_v = data.get("period_max_us")
+        if (
+            periods_v is not None
+            and periods_v >= 1
+            and pmin_v is not None
+            and pmax_v is not None
+            and pmin_v > pmax_v
+        ):
+            raise ProtocolError(
+                f"Board 2 MEASURE inconsistent cycle bounds: period_min_us={pmin_v} > period_max_us={pmax_v}"
             )
         return data
 
@@ -923,6 +957,7 @@ class _SharedWireState:
     r_prot_ohm: float = 1_000.0
     r_pd_ohm: float = 45_000.0
     miss_near_rail_edges: bool = True
+    cycle_periods_us: tuple[int, ...] | None = None
     seed_offset: int = 0
 
 
@@ -1435,6 +1470,53 @@ class _SimBoard2Transport:
             edges, period_us, freq_hz, duty_dig, level_vote = self._simulate_gpio1_capture(
                 base_duty_frac, self._wire.pwm_freq_hz
             )
+            if self._wire.cycle_periods_us is not None:
+                cyc = self._wire.cycle_periods_us
+                periods = len(cyc)
+                if periods >= 1:
+                    period_sum_us = sum(cyc)
+                    period_min_us = min(cyc)
+                    period_max_us = max(cyc)
+                    period_us = period_sum_us / float(periods)
+                    freq_hz = (1_000_000.0 / period_us) if period_us > 0.0 else 0.0
+                    edges = 2 * periods
+                else:
+                    period_sum_us = 0
+                    period_min_us = 0
+                    period_max_us = 0
+                    period_us = 0.0
+                    freq_hz = 0.0
+                    edges = 0
+            elif edges >= 2 and period_us > 0.0:
+                periods = edges // 2
+                p_int = round(period_us)
+                period_sum_us = periods * p_int
+                period_min_us = p_int
+                period_max_us = p_int
+            else:
+                periods = 0
+                period_sum_us = 0
+                period_min_us = 0
+                period_max_us = 0
+            cycles_ok = True
+            if periods >= 1:
+                cycles_ok = (
+                    period_min_us > 0
+                    and period_max_us > 0
+                    and period_min_us <= period_max_us
+                    and period_min_us * int(GUARD_MAX_FREQ_HZ) >= 1_000_000
+                    and period_max_us * int(GUARD_MIN_FREQ_HZ) <= 1_000_000
+                )
+            avg_ok = True
+            if period_us > 0.0 and (period_us < PERIOD_MIN_US or period_us > PERIOD_MAX_US):
+                avg_ok = False
+            if periods >= 1 and period_sum_us > 0:
+                avg_ok = avg_ok and observe_pulse_window_cycles(
+                    edges,
+                    10000,
+                    periods=periods,
+                    period_sum_us=period_sum_us,
+                )
             a_status, raw_code, v_v = self._simulate_ads1115(base_duty_frac, self._wire.pwm_freq_hz)
 
             step_fault_flag = 0
@@ -1461,9 +1543,9 @@ class _SimBoard2Transport:
                     ):
                         step_fault_flag |= FAULT_NO_EDGES
                         guard_fault = "stuck"
-                elif period_us > 0.0 and (period_us < PERIOD_MIN_US or period_us > PERIOD_MAX_US):
+                elif (not avg_ok) or (not cycles_ok):
                     step_fault_flag |= FAULT_FREQ_DRIFT
-                    guard_fault = "freq_drift"
+                    guard_fault = "freq_drift" if not avg_ok else "period_oob"
                 elif (
                     edges < 6
                     and a_status == "ok"
@@ -1483,24 +1565,24 @@ class _SimBoard2Transport:
                     guard_mode = "rail_exact"
                     if level_vote != (1 if exact_high else 0):
                         step_fault_flag |= FAULT_RAIL_MISMATCH
-                    if edges >= 2 and period_us > 0.0 and (period_us < PERIOD_MIN_US or period_us > PERIOD_MAX_US):
+                    if edges >= 2 and ((not avg_ok) or (not cycles_ok)):
                         step_fault_flag |= FAULT_FREQ_DRIFT
-                        guard_fault = "freq_drift"
+                        guard_fault = "freq_drift" if not avg_ok else "period_oob"
                 elif near_low or near_high:
                     guard_mode = "rail_majority"
                     if level_vote != (1 if near_high else 0):
                         step_fault_flag |= FAULT_RAIL_MISMATCH
-                    if period_us > 0.0 and (period_us < PERIOD_MIN_US or period_us > PERIOD_MAX_US):
+                    if (not avg_ok) or (not cycles_ok):
                         step_fault_flag |= FAULT_FREQ_DRIFT
-                        guard_fault = "freq_drift"
+                        guard_fault = "freq_drift" if not avg_ok else "period_oob"
                 else:
                     guard_mode = "interior_pulse"
                     if edges == 0:
                         step_fault_flag |= FAULT_NO_EDGES
                         guard_fault = "stuck"
-                    if period_us > 0.0 and (period_us < PERIOD_MIN_US or period_us > PERIOD_MAX_US):
+                    if (not avg_ok) or (not cycles_ok):
                         step_fault_flag |= FAULT_FREQ_DRIFT
-                        guard_fault = "freq_drift"
+                        guard_fault = "freq_drift" if not avg_ok else "period_oob"
                 if abs(duty_dig - expected_pct) > self.duty_tol_pct:
                     step_fault_flag |= FAULT_DUTY_MISMATCH
 
@@ -1516,6 +1598,10 @@ class _SimBoard2Transport:
                     "blind": blind,
                     "edges": edges,
                     "window_us": 10000,
+                    "periods": periods,
+                    "period_sum_us": period_sum_us,
+                    "period_min_us": period_min_us,
+                    "period_max_us": period_max_us,
                     "period_us": round(period_us, 2),
                     "freq_hz": round(freq_hz, 2),
                     "duty_pct_digital": round(duty_dig, 4),
@@ -1590,10 +1676,15 @@ class _PySerialLineTransport:
             timeout=timeout_s,
             write_timeout=timeout_s,
         )
-        # ESP32-S3 USB-UART DTR/RTS reset + ROM bootloader + setup() takes ~0.6-1.8 s.
-        if boot_wait_s > 0.0:
-            time.sleep(boot_wait_s)
-        self._ser.reset_input_buffer()
+        try:
+            # ESP32-S3 USB-UART DTR/RTS reset + ROM bootloader + setup() takes ~0.6-1.8 s.
+            if boot_wait_s > 0.0:
+                time.sleep(boot_wait_s)
+            self._ser.reset_input_buffer()
+        except BaseException:
+            with contextlib.suppress(Exception):
+                self._ser.close()
+            raise
 
     def send_line(self, cmd: str) -> str:
         wire = cmd.rstrip("\r\n") + "\n"
@@ -1647,6 +1738,12 @@ def _parse_cli_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--duty-tol-pct", type=float, default=DEFAULT_GUARDIAN_DUTY_TOL_PCT)
     parser.add_argument("--ch-disagree-pct", type=float, default=DEFAULT_GUARDIAN_CH_DISAGREE_PCT)
     parser.add_argument("--vref-mv", type=int, default=DEFAULT_GUARDIAN_VREF_MV)
+    parser.add_argument(
+        "--rc-tau-ms",
+        type=float,
+        default=10.0,
+        help="RC low-pass filter time constant in milliseconds (default 10.0 for R=10k, C=1uF).",
+    )
     parser.add_argument("--sync-feedback", action="store_true", help="Forward measured delivery to Board 1 SYNC_DELIVERED.")
     parser.add_argument("--feedback-source", choices=("digital", "analog"), default="digital")
     parser.add_argument(
@@ -1695,6 +1792,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         raise SystemExit(f"FAIL-CLOSED: --seed out of range [0, 2147483647], got {args.seed}.")
     if not (0 <= args.glucose_x100 <= 100_000):
         raise SystemExit(f"FAIL-CLOSED: --glucose-x100 out of range [0, 100000], got {args.glucose_x100}.")
+    if not math.isfinite(args.rc_tau_ms) or args.rc_tau_ms <= 0.0:
+        raise SystemExit(f"FAIL-CLOSED: --rc-tau-ms must be finite and > 0.0, got {args.rc_tau_ms!r}.")
     modes = _parse_modes(str(args.modes))
     try:
         gcfg = GuardianConfig(
@@ -1705,6 +1804,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
     except ProtocolError as exc:
         raise SystemExit(f"FAIL-CLOSED: invalid GuardianConfig: {exc}") from exc
+    min_timeout_s = (gcfg.analog_settle_us / 1_000_000.0) + 0.15
+    if args.timeout_s <= min_timeout_s:
+        raise SystemExit(
+            f"FAIL-CLOSED: --timeout-s ({args.timeout_s}) must be > "
+            f"(cfg_settle_us / 1e6) + 0.15 ({min_timeout_s:.4f} s) to avoid "
+            "serial timeout during Board 2 RC settling and ADS1115 capture."
+        )
     blind_guardian = not args.non_blind
 
     with contextlib.ExitStack() as stack:
@@ -1728,7 +1834,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 adc_slope_v_per_count=ADS1115_LSB_V,
                 adc_intercept_v=0.0,
                 vref_v=gcfg.vref_mv / 1000.0,
-                rc_tau_ms=10.0,
+                rc_tau_ms=args.rc_tau_ms,
             ),
             bench_executed=True,
             status_tag="BENCH_EXECUTED",

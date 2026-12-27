@@ -251,3 +251,77 @@ def test_protocol_v2_rejects_nonstandard_json_and_step_echo_mismatch(
         else:
             with pytest.raises(ProtocolError, match="STEP echo mismatch"):
                 client.step(2001, 0, 12000, arm=1, mode=0)
+
+
+def test_protocol_v2_selftest_ctrl_reset_g_target_and_reset_echo_checks(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    mock = MockFirmwareV2Transport(transport_mode="single_board_pwm")
+    client = HilV2Client(mock)
+
+    # 1. SELFTEST overall_pass mismatch against individual points fails closed.
+    valid_st = client.selftest()
+    bad_pass_points = [dict(p) for p in valid_st["points"]]
+    bad_pass_points[2]["pass"] = False
+    monkeypatch.setattr(
+        client,
+        "_transact",
+        lambda _cmd, *, expected_cmd=None: {"ok": True, "cmd": "SELFTEST", "points": bad_pass_points, "pass": True},
+    )
+    with pytest.raises(ProtocolError, match="overall pass=True inconsistent"):
+        client.selftest()
+
+    all_pass_false = {"ok": True, "cmd": "SELFTEST", "points": valid_st["points"], "pass": False}
+    monkeypatch.setattr(client, "_transact", lambda _cmd, *, expected_cmd=None: all_pass_false)
+    with pytest.raises(ProtocolError, match="overall pass=False inconsistent"):
+        client.selftest()
+
+    # 2. SELFTEST duplicate or missing duty_cmd sweep points fail closed.
+    dup_sweep = [dict(p, duty_cmd=50.0) for p in valid_st["points"]]
+    monkeypatch.setattr(
+        client,
+        "_transact",
+        lambda _cmd, *, expected_cmd=None: {"ok": True, "cmd": "SELFTEST", "points": dup_sweep, "pass": True},
+    )
+    with pytest.raises(ProtocolError, match="does not cover distinct expected points"):
+        client.selftest()
+
+    # 3. CTRL RESET echo mismatch against DEFAULT_CTRL_PARAMS_V2 fails closed.
+    bad_defaults = dict(DEFAULT_CTRL_PARAMS_V2, u_basal_mu_min=12.0, g_target_mg_dl=110.0)
+    monkeypatch.setattr(
+        client,
+        "_transact",
+        lambda _cmd, *, expected_cmd=None: {
+            "ok": True,
+            "cmd": "CTRL",
+            "action": "reset",
+            "ctrl": bad_defaults,
+            "analog_settle_us": 0,
+        },
+    )
+    with pytest.raises(ProtocolError, match="CTRL RESET echo mismatch for u_basal_mu_min"):
+        client.ctrl_reset()
+
+    # 4. _validate_ctrl_echo rejects wrong g_target_mg_dl.
+    bad_target = dict(DEFAULT_CTRL_PARAMS_V2, g_target_mg_dl=125.0)
+    monkeypatch.setattr(
+        client,
+        "_transact",
+        lambda _cmd, *, expected_cmd=None: {
+            "ok": True,
+            "cmd": "CTRL",
+            "action": "reset",
+            "ctrl": bad_target,
+            "analog_settle_us": 0,
+        },
+    )
+    with pytest.raises(ProtocolError, match="g_target_mg_dl mismatch"):
+        client.ctrl_reset()
+
+    # 5. RESET after set_ctrl verifies active ctrl echo was preserved.
+    monkeypatch.undo()
+    client.reset()
+    client.set_ctrl(0.40, 4.00, 0.030, 55.0, 95.0, 6.25, analog_settle_us=0)
+    mock.ctrl["u_basal_mu_min"] = 8.0
+    with pytest.raises(ProtocolError, match="RESET ctrl echo mismatch for u_basal_mu_min"):
+        client.reset()
