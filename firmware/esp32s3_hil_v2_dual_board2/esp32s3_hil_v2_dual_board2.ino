@@ -29,15 +29,20 @@
 // - ZERO oracle leakage: MEASURE NEVER receives fault_mode!
 // - Zero Wi-Fi, zero heap allocation in loop(), static buffers only.
 //
-// Integrates CodonTraceSwarm 0.13.0 (b1cd7dd):
-// - cts/LoopbackGuard.h: session-wide safety latch + per-step frequency guard.
+// Integrates CodonTraceSwarm 0.14.0 (50f2d86):
+// - cts/sensors/Ads1115.h & Ads1115Wire.h: single-shot averaged ADS1115 reads.
+// - cts/I2cBusRecovery.h: open-drain NXP UM10204 sec 3.1.16 I2C bus clear.
+// - cts/LoopbackGuard.h: session-wide latch + per-step & cycle-period guard.
 // - cts/LineFrame.h: optional CRC-16/CCITT-FALSE serial framing (<payload>*<XXXX>\n).
 
 #include <Arduino.h>
 #include <CodonTraceSwarm.h>
 #include <Wire.h>
+#include <cts/I2cBusRecovery.h>
 #include <cts/LineFrame.h>
 #include <cts/LoopbackGuard.h>
+#include <cts/sensors/Ads1115.h>
+#include <cts/sensors/Ads1115Wire.h>
 #include <driver/gpio.h>
 #include <esp_system.h>
 #include <esp_task_wdt.h>
@@ -106,8 +111,8 @@
     (HIL_I2C_SDA_PIN == 21) || (HIL_I2C_SCL_PIN == 21) || (HIL_CAPTURE_IN_PIN == 21)
 #error "Guardian SDA, SCL, and capture pins must be distinct and must not touch GPIO21 (Board 1 PWM)."
 #endif
-#if (HIL_ADS1115_SAMPLES < 1) || (HIL_ADS1115_SAMPLES > 64)
-#error "HIL_ADS1115_SAMPLES must be in [1, 64]."
+#if (HIL_ADS1115_SAMPLES < 1) || (HIL_ADS1115_SAMPLES > 32)
+#error "HIL_ADS1115_SAMPLES must be in [1, 32] (cts::ads1115::MAX_SAMPLES)."
 #endif
 #if (HIL_ADS1115_ADDR < 0x48) || (HIL_ADS1115_ADDR > 0x4B)
 #error "HIL_ADS1115_ADDR must be one of 0x48, 0x49, 0x4A, 0x4B (TI SBAS444)."
@@ -117,8 +122,8 @@ namespace {
 
 constexpr const char *FW_SCHEMA_VERSION = "hil_dual_b2_v1";
 constexpr const char *BOARD_ROLE = "guardian_board2";
-constexpr const char *SWARM_LIB_VERSION = "0.13.0";
-constexpr const char *SWARM_LIB_COMMIT = "b1cd7dd";
+constexpr const char *SWARM_LIB_VERSION = "0.14.0";
+constexpr const char *SWARM_LIB_COMMIT = "50f2d86";
 
 constexpr int PIN_CAPTURE_IN = HIL_CAPTURE_IN_PIN;
 constexpr uint32_t PWM_MAX_DUTY = 1023u;
@@ -130,20 +135,15 @@ constexpr uint32_t NEAR_RAIL_VOTES = 17u;
 constexpr uint32_t NEAR_RAIL_SAMPLE_SPACING_US = 577u;  // coprime to 1000 us (1 kHz)
 constexpr uint32_t GUARD_MIN_FREQ_HZ = 850u;
 constexpr uint32_t GUARD_MAX_FREQ_HZ = 1150u;
-// Exact continuous period bounds: 1e6/1150 = 869.5652 us, 1e6/850 = 1176.4706 us.
-constexpr double PERIOD_MIN_US = 1000000.0 / 1150.0;
-constexpr double PERIOD_MAX_US = 1000000.0 / 850.0;
 
-// TI ADS1115 (SBAS444) constants: 0xC3E3 = OS=1, AIN0-GND, +/-4.096 V PGA, single-shot, 860 SPS.
-constexpr uint8_t ADS1115_REG_CONVERSION = 0x00u;
-constexpr uint8_t ADS1115_REG_CONFIG = 0x01u;
-constexpr uint16_t ADS1115_CFG_AIN0_4096_860SPS = 0xC3E3u;
-constexpr double ADS1115_LSB_V = 0.000125;  // 0.125 mV/LSB
+// TI ADS1115 (SBAS444) config: 0xC3E3 = OS=1, AIN0-GND, +/-4.096 V PGA, single-shot, 860 SPS.
+constexpr uint16_t ADS1115_CFG_AIN0_4096_860SPS = cts::ads1115BuildSingleShotConfig(
+    cts::Ads1115Mux::Ain0Gnd, cts::Ads1115Pga::Fs4096, cts::Ads1115DataRate::Dr860);
+static_assert(ADS1115_CFG_AIN0_4096_860SPS == 0xC3E3u, "Unexpected ADS1115 config word");
 constexpr uint32_t ADS1115_CONV_TIMEOUT_US = 5000u;  // >4x nominal 1.163 ms conversion
 constexpr uint32_t I2C_CLOCK_HZ = 400000u;
 constexpr uint16_t I2C_TIMEOUT_MS = 50u;
-constexpr uint32_t I2C_RECOVER_HALF_PERIOD_US = 5u;  // ~100 kHz standard-mode bus-clear clock
-constexpr uint8_t I2C_RECOVER_MAX_PULSES = 9u;       // NXP UM10204 sec 3.1.16
+constexpr uint32_t I2C_RECOVER_HALF_PERIOD_US = 5u;    // ~100 kHz standard-mode bus-clear clock
 constexpr uint32_t I2C_RECOVER_COOLDOWN_US = 500000u;  // rate-limit runtime recovery
 // TI ADS1115 SBAS444 abs max input rating @ VDD=3.3 V: VDD + 0.3 V = 3.60 V.
 constexpr double ADS1115_ABS_MAX_V = 3.60;
@@ -273,76 +273,18 @@ struct AnalogReadStatus {
   const char *status;
 };
 
-const char *ads1115_write_reg_u16(uint8_t reg, uint16_t val) {
-  Wire.beginTransmission(static_cast<uint8_t>(HIL_ADS1115_ADDR));
-  Wire.write(reg);
-  Wire.write(static_cast<uint8_t>((val >> 8) & 0xFFu));
-  Wire.write(static_cast<uint8_t>(val & 0xFFu));
-  const uint8_t rc = Wire.endTransmission(true);
-  if (rc == 0u) {
-    return nullptr;
-  }
-  return (rc == 5u) ? "i2c_timeout" : "i2c_nack";
-}
-
-const char *ads1115_read_reg_u16(uint8_t reg, uint16_t *out_val) {
-  Wire.beginTransmission(static_cast<uint8_t>(HIL_ADS1115_ADDR));
-  Wire.write(reg);
-  const uint8_t rc = Wire.endTransmission(true);
-  if (rc != 0u) {
-    return (rc == 5u) ? "i2c_timeout" : "i2c_nack";
-  }
-  const size_t got = Wire.requestFrom(static_cast<uint8_t>(HIL_ADS1115_ADDR),
-                                      static_cast<size_t>(2u),
-                                      true);
-  if (got != 2u || Wire.available() < 2) {
-    while (Wire.available() > 0) {
-      (void)Wire.read();
-    }
-    return "i2c_short_read";
-  }
-  const uint8_t hi = static_cast<uint8_t>(Wire.read());
-  const uint8_t lo = static_cast<uint8_t>(Wire.read());
-  *out_val = static_cast<uint16_t>((static_cast<uint16_t>(hi) << 8) | static_cast<uint16_t>(lo));
-  return nullptr;
-}
-
-void i2c_bus_recover(bool force_stop_if_released) {
-  // NXP UM10204 sec 3.1.16 bus clear: open-drain up to 9 SCL pulses + STOP,
-  // touching strictly HIL_I2C_SDA_PIN and HIL_I2C_SCL_PIN (never GPIO33-37).
-  pinMode(HIL_I2C_SDA_PIN, INPUT_PULLUP);
-  pinMode(HIL_I2C_SCL_PIN, INPUT_PULLUP);
-  delayMicroseconds(I2C_RECOVER_HALF_PERIOD_US);
-
-  if (digitalRead(HIL_I2C_SCL_PIN) == LOW) {
-    // SCL held LOW externally; leave both pins released without contention.
-    return;
-  }
-
-  const bool sda_stuck = (digitalRead(HIL_I2C_SDA_PIN) == LOW);
-  if (sda_stuck) {
-    for (uint8_t i = 0u; i < I2C_RECOVER_MAX_PULSES; ++i) {
-      // Open-drain emulation: drive LOW only, never push-pull HIGH.
-      digitalWrite(HIL_I2C_SCL_PIN, LOW);
-      pinMode(HIL_I2C_SCL_PIN, OUTPUT);
-      delayMicroseconds(I2C_RECOVER_HALF_PERIOD_US);
-      pinMode(HIL_I2C_SCL_PIN, INPUT_PULLUP);
-      delayMicroseconds(I2C_RECOVER_HALF_PERIOD_US);
-      if (digitalRead(HIL_I2C_SDA_PIN) == HIGH) {
-        break;
-      }
-    }
-  }
-
-  if (sda_stuck || force_stop_if_released) {
-    // Manual I2C STOP: SDA LOW -> SCL HIGH -> SDA HIGH.
-    digitalWrite(HIL_I2C_SDA_PIN, LOW);
-    pinMode(HIL_I2C_SDA_PIN, OUTPUT);
-    delayMicroseconds(I2C_RECOVER_HALF_PERIOD_US);
-    pinMode(HIL_I2C_SCL_PIN, INPUT_PULLUP);
-    delayMicroseconds(I2C_RECOVER_HALF_PERIOD_US);
-    pinMode(HIL_I2C_SDA_PIN, INPUT_PULLUP);
-    delayMicroseconds(I2C_RECOVER_HALF_PERIOD_US);
+const char *ads1115_status_to_wire(cts::Ads1115Status status) {
+  switch (status) {
+    case cts::Ads1115Status::Ok:
+      return "ok";
+    case cts::Ads1115Status::Nack:
+      return "i2c_nack";
+    case cts::Ads1115Status::Timeout:
+      return "i2c_timeout";
+    case cts::Ads1115Status::ShortRead:
+      return "i2c_short_read";
+    default:
+      return cts::ads1115StatusName(status);
   }
 }
 
@@ -353,63 +295,32 @@ void i2c_try_recover_after_error() {
   }
   g_last_i2c_recover_us = now_us;
   Wire.end();
-  i2c_bus_recover(true);
+  (void)cts::recoverArduinoI2cBus(
+      HIL_I2C_SDA_PIN, HIL_I2C_SCL_PIN, true, I2C_RECOVER_HALF_PERIOD_US);
   Wire.setTimeOut(I2C_TIMEOUT_MS);
   Wire.begin(HIL_I2C_SDA_PIN, HIL_I2C_SCL_PIN, I2C_CLOCK_HZ);
 }
 
 AnalogReadStatus analog_adc_read_ads1115() {
-  AnalogReadStatus st = {false, 0, 0.0, "i2c_nack"};
-  int64_t code_sum = 0;
-  bool read_ok = true;
-  for (int i = 0; i < HIL_ADS1115_SAMPLES; ++i) {
-    const char *err = ads1115_write_reg_u16(ADS1115_REG_CONFIG, ADS1115_CFG_AIN0_4096_860SPS);
-    if (err != nullptr) {
-      st.status = err;
-      read_ok = false;
-      break;
-    }
-    const int64_t t_start = esp_timer_get_time();
-    bool conv_done = false;
-    while (static_cast<uint64_t>(esp_timer_get_time() - t_start) < ADS1115_CONV_TIMEOUT_US) {
-      delayMicroseconds(200);
-      uint16_t cfg = 0u;
-      err = ads1115_read_reg_u16(ADS1115_REG_CONFIG, &cfg);
-      if (err != nullptr) {
-        st.status = err;
-        read_ok = false;
-        break;
-      }
-      if ((cfg & 0x8000u) != 0u) {
-        conv_done = true;
-        break;
-      }
-    }
-    if (!read_ok) {
-      break;
-    }
-    if (!conv_done) {
-      st.status = "i2c_timeout";
-      read_ok = false;
-      break;
-    }
-    uint16_t raw_u16 = 0u;
-    err = ads1115_read_reg_u16(ADS1115_REG_CONVERSION, &raw_u16);
-    if (err != nullptr) {
-      st.status = err;
-      read_ok = false;
-      break;
-    }
-    code_sum += static_cast<int64_t>(static_cast<int16_t>(raw_u16));
-  }
-  if (!read_ok) {
+  cts::Ads1115Config cfg;
+  cfg.address = static_cast<uint8_t>(HIL_ADS1115_ADDR);
+  cfg.mux = cts::Ads1115Mux::Ain0Gnd;
+  cfg.pga = cts::Ads1115Pga::Fs4096;
+  cfg.dataRate = cts::Ads1115DataRate::Dr860;
+  cfg.timeoutUs = ADS1115_CONV_TIMEOUT_US;
+  cfg.pollIntervalUs = 200u;
+
+  cts::Ads1115Reading reading;
+  const cts::Ads1115Status status = cts::ads1115WireReadAveraged(
+      Wire, cfg, static_cast<uint8_t>(HIL_ADS1115_SAMPLES), reading);
+  AnalogReadStatus st = {false, 0, 0.0, ads1115_status_to_wire(status)};
+  if (status != cts::Ads1115Status::Ok) {
     i2c_try_recover_after_error();
     return st;
   }
-  const double avg_code = static_cast<double>(code_sum) / static_cast<double>(HIL_ADS1115_SAMPLES);
   st.ready = true;
-  st.raw_code = static_cast<int32_t>(std::lround(avg_code));
-  st.voltage_v = avg_code * ADS1115_LSB_V;
+  st.raw_code = static_cast<int32_t>(reading.raw);
+  st.voltage_v = reading.millivolts / 1000.0;
   st.status = "ok";
   return st;
 }
@@ -516,22 +427,6 @@ CaptureResult capture_pwm_window() {
   return out;
 }
 
-bool cycle_periods_in_bounds(const CaptureResult &cap) {
-  if (cap.periods == 0u) {
-    return true;
-  }
-  if (cap.period_min_us == 0u || cap.period_max_us == 0u ||
-      cap.period_min_us > cap.period_max_us) {
-    return false;
-  }
-  // Exact integer cross-multiply matching PERIOD_MIN_US (1e6/1150) and PERIOD_MAX_US (1e6/850).
-  const uint64_t min_prod =
-      static_cast<uint64_t>(cap.period_min_us) * static_cast<uint64_t>(GUARD_MAX_FREQ_HZ);
-  const uint64_t max_prod =
-      static_cast<uint64_t>(cap.period_max_us) * static_cast<uint64_t>(GUARD_MIN_FREQ_HZ);
-  return min_prod >= 1000000ULL && max_prod <= 1000000ULL;
-}
-
 bool observe_capture_window(cts::LoopbackGuard &guard, const CaptureResult &cap) {
   // Reciprocal complete-cycle span (t_rise[last] - t_rise[first] == period_sum_us)
   // removes asynchronous window_us overshoot, phase-truncation error, and
@@ -539,8 +434,8 @@ bool observe_capture_window(cts::LoopbackGuard &guard, const CaptureResult &cap)
   // observePulseWindow(2 * periods, period_sum_us, end_us) enforces the exact
   // 128-bit integer inequality:
   //   minFreqHz <= (periods * 1e6) / period_sum_us <= maxFreqHz.
-  // Pair with per-cycle min/max bounds so partial-window glitches and single EMI
-  // bounces cannot hide behind reciprocal averaging.
+  // Pair with LoopbackGuard::observeCyclePeriods so partial-window glitches and
+  // single EMI bounces cannot hide behind reciprocal averaging.
   bool window_ok = false;
   if (cap.periods >= 1u && cap.period_sum_us > 0ULL) {
     window_ok = guard.observePulseWindow(
@@ -548,7 +443,9 @@ bool observe_capture_window(cts::LoopbackGuard &guard, const CaptureResult &cap)
   } else {
     window_ok = guard.observePulseWindow(cap.edges, cap.window_us, cap.end_us);
   }
-  return window_ok && cycle_periods_in_bounds(cap);
+  const bool cycles_ok = guard.observeCyclePeriods(
+      cap.periods, cap.period_sum_us, cap.period_min_us, cap.period_max_us, cap.end_us);
+  return window_ok && cycles_ok;
 }
 
 const char *reset_reason_str(esp_reset_reason_t r) {
@@ -939,7 +836,9 @@ void handle_measure(char *args) {
     }
   }
 
-  const bool cycles_ok = cycle_periods_in_bounds(cap);
+  cts::LoopbackGuard cycle_guard(make_loopback_cfg());
+  const bool cycles_ok = cycle_guard.observeCyclePeriods(
+      cap.periods, cap.period_sum_us, cap.period_min_us, cap.period_max_us, cap.end_us);
 
   if (blind) {
     if (cap.edges == 0u) {
@@ -949,8 +848,7 @@ void handle_measure(char *args) {
         step_fault_flag |= FAULT_NO_EDGES;
       }
     } else {
-      if ((cap.period_us > 0.0 && (cap.period_us < PERIOD_MIN_US || cap.period_us > PERIOD_MAX_US)) ||
-          !cycles_ok) {
+      if (!cycles_ok) {
         step_fault_flag |= FAULT_FREQ_DRIFT;
       } else if (cap.edges < 6u && analog_st.ready &&
                  analog_st.voltage_v >= BLIND_MIDSCALE_MARGIN_V &&
@@ -981,9 +879,7 @@ void handle_measure(char *args) {
       if (cap.level_vote != expected_lvl) {
         step_fault_flag |= FAULT_RAIL_MISMATCH;
       }
-      if (cap.edges >= 2u &&
-          ((cap.period_us > 0.0 && (cap.period_us < PERIOD_MIN_US || cap.period_us > PERIOD_MAX_US)) ||
-           !cycles_ok)) {
+      if (cap.edges >= 2u && !cycles_ok) {
         step_fault_flag |= FAULT_FREQ_DRIFT;
       }
     } else if (near_low || near_high) {
@@ -993,8 +889,7 @@ void handle_measure(char *args) {
         step_fault_flag |= FAULT_RAIL_MISMATCH;
       }
       // Catch 2 kHz mode=3 frequency glitches on near-rail steps when >=1 period was captured.
-      if ((cap.period_us > 0.0 && (cap.period_us < PERIOD_MIN_US || cap.period_us > PERIOD_MAX_US)) ||
-          !cycles_ok) {
+      if (!cycles_ok) {
         step_fault_flag |= FAULT_FREQ_DRIFT;
       }
     } else {
@@ -1004,8 +899,7 @@ void handle_measure(char *args) {
       if (cap.edges == 0u) {
         step_fault_flag |= FAULT_NO_EDGES;
       }
-      if ((cap.period_us > 0.0 && (cap.period_us < PERIOD_MIN_US || cap.period_us > PERIOD_MAX_US)) ||
-          !cycles_ok || !obs_ok || step_guard.fault() == cts::LoopbackFault::FreqDrift) {
+      if (!cycles_ok || !obs_ok || step_guard.fault() == cts::LoopbackFault::FreqDrift) {
         step_fault_flag |= FAULT_FREQ_DRIFT;
       }
     }
@@ -1020,9 +914,14 @@ void handle_measure(char *args) {
   }
 
   const char *guard_fault_str = cts::loopbackFaultName(step_guard.fault());
-  if (step_guard.fault() == cts::LoopbackFault::None &&
-      (step_fault_flag & FAULT_FREQ_DRIFT) != 0u) {
-    guard_fault_str = cycles_ok ? "freq_drift" : "period_oob";
+  if (step_guard.health().periodOutOfBounds ||
+      (step_guard.fault() == cts::LoopbackFault::None &&
+       (step_fault_flag & FAULT_FREQ_DRIFT) != 0u &&
+       cycle_guard.health().periodOutOfBounds)) {
+    guard_fault_str = "period_oob";
+  } else if (step_guard.fault() == cts::LoopbackFault::None &&
+             (step_fault_flag & FAULT_FREQ_DRIFT) != 0u) {
+    guard_fault_str = "freq_drift";
   }
 
   const double u_meas_digital = (cap.duty_pct / 100.0) * U_MAX_MU_MIN;
@@ -1146,7 +1045,8 @@ void setup() {
   Serial.begin(115200);
   pinMode(PIN_CAPTURE_IN, INPUT_PULLDOWN);
   attachInterrupt(digitalPinToInterrupt(PIN_CAPTURE_IN), on_capture_edge, CHANGE);
-  i2c_bus_recover(false);
+  (void)cts::recoverArduinoI2cBus(
+      HIL_I2C_SDA_PIN, HIL_I2C_SCL_PIN, false, I2C_RECOVER_HALF_PERIOD_US);
   Wire.setTimeOut(I2C_TIMEOUT_MS);
   Wire.begin(HIL_I2C_SDA_PIN, HIL_I2C_SCL_PIN, I2C_CLOCK_HZ);
   delay(100);
