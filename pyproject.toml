@@ -20,6 +20,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+codontrace = [
+  "codontrace @ git+https://github.com/Parvaz-Jamei/codontrace-genesis.git@a2461dc2b3422e59ddc57897c7e7db830d47256e",
+]
 serial = ["pyserial>=3.5,<4"]
 dev = ["pytest>=8.0"]
 

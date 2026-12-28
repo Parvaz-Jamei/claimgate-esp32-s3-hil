@@ -94,6 +94,14 @@ def test_format_line_frame_rejects_reserved_chars() -> None:
             format_line_frame(bad)
 
 
+def test_line_frame_rejects_empty_payload_fail_closed() -> None:
+    """codontrace.swarm.transport.line_frame enforces non-empty payloads fail-closed."""
+    with pytest.raises(ValueError, match="payload must not be empty"):
+        format_line_frame("")
+    with pytest.raises(ValueError, match="payload must not be empty"):
+        parse_line_frame("*FFFF\n")
+
+
 def test_sim_transport_reports_swarm_013_fields_and_crc16_roundtrip() -> None:
     t = SimLoopbackTransport(crc16=True)
     hello = t.hello()
@@ -170,3 +178,66 @@ def test_live_01_manifest_maps_to_mcu_provenance() -> None:
     bad_payload["unexpected"] = True
     with pytest.raises(ConfigurationError):
         parse_mcu_provenance(bad_payload)
+
+
+def test_platform_rejects_nonexistent_env_and_split_brain(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import types
+
+    from hil_study import _platform
+
+    missing_dir = tmp_path / "does_not_exist_src"
+    monkeypatch.setenv("CODONTRACE_SRC", str(missing_dir))
+    with pytest.raises(ImportError, match="does not exist"):
+        _platform.ensure_codontrace_importable()
+
+    fake_base = types.ModuleType("codontrace")
+    fake_base.__file__ = str(tmp_path / "repo_a" / "src" / "codontrace" / "__init__.py")
+    fake_sub = types.ModuleType("codontrace.swarm.transport.line_frame")
+    fake_sub.__file__ = str(
+        tmp_path / "repo_b" / "src" / "codontrace" / "swarm" / "transport" / "line_frame.py"
+    )
+    with pytest.raises(ImportError, match="Split-brain"):
+        _platform._ensure_same_codontrace_root(
+            fake_base, fake_sub, "codontrace.swarm.transport.line_frame"
+        )
+
+    fake_sub_ok = types.ModuleType("codontrace.swarm.transport.line_frame")
+    fake_sub_ok.__file__ = str(
+        tmp_path / "repo_a" / "src" / "codontrace" / "swarm" / "transport" / "line_frame.py"
+    )
+    _platform._ensure_same_codontrace_root(
+        fake_base, fake_sub_ok, "codontrace.swarm.transport.line_frame"
+    )
+
+
+def test_platform_detects_pep660_editable_install_without_shadowing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import importlib.metadata
+    import json as _json
+
+    from hil_study import _platform
+
+    editable_repo = tmp_path / "editable_genesis"
+    for mod in _platform.REQUIRED_CODONTRACE_MODULES:
+        target = editable_repo / "src" / Path(*mod.split(".")).with_suffix(".py")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("# stub\n", encoding="utf-8")
+
+    class _FakeEditableDist:
+        files = ()
+
+        def read_text(self, name: str) -> str | None:
+            if name == "direct_url.json":
+                return _json.dumps(
+                    {
+                        "url": editable_repo.as_uri(),
+                        "dir_info": {"editable": True},
+                    }
+                )
+            return None
+
+    monkeypatch.setattr(importlib.metadata, "distribution", lambda _name: _FakeEditableDist())
+    assert _platform._has_installed_extracted_codontrace() is True

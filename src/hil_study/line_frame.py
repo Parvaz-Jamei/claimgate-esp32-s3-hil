@@ -1,54 +1,18 @@
-"""Pure-Python CRC-16/CCITT-FALSE line framing matching CodonTraceSwarm cts/LineFrame.h."""
+"""Thin re-export shim for CRC-16/CCITT-FALSE line framing from codontrace-genesis.
+
+Delegates to ``codontrace.swarm.transport.line_frame`` (commit ``a2461dc2``).
+Fail-closed difference from legacy local code: empty payloads are rejected with
+``ValueError("bad_frame: payload must not be empty")``.
+"""
 
 from __future__ import annotations
 
-_POLY = 0x1021
-_INIT = 0xFFFF
+from hil_study._platform import require_codontrace_module
 
+_line_frame = require_codontrace_module("codontrace.swarm.transport.line_frame")
 
-def crc16_ccitt_false(data: bytes) -> int:
-    """Compute CRC-16/CCITT-FALSE (poly 0x1021, init 0xFFFF, no reflect, xorout 0x0000)."""
-    crc = _INIT
-    for byte in data:
-        crc ^= byte << 8
-        for _ in range(8):
-            if crc & 0x8000:
-                crc = ((crc << 1) ^ _POLY) & 0xFFFF
-            else:
-                crc = (crc << 1) & 0xFFFF
-    return crc
+crc16_ccitt_false = _line_frame.crc16_ccitt_false
+format_line_frame = _line_frame.format_line_frame
+parse_line_frame = _line_frame.parse_line_frame
 
-
-def format_line_frame(payload: str) -> str:
-    """Format ``<payload>*<XXXX>\\n`` matching ``cts::formatLineFrame``."""
-    for bad in ("\x00", "\r", "\n", "*"):
-        if bad in payload:
-            raise ValueError(f"invalid_char: payload must not contain {bad!r}")
-    raw = payload.encode("utf-8")
-    crc = crc16_ccitt_false(raw)
-    return f"{payload}*{crc:04X}\n"
-
-
-def parse_line_frame(raw_line: str) -> str:
-    """Strictly verify and unwrap ``<payload>*<XXXX>[\\n]`` matching ``cts::LineFrameDecoder``."""
-    if "\x00" in raw_line or "\r" in raw_line:
-        raise ValueError("invalid_char: frame must not contain NUL or CR")
-    line = raw_line.removesuffix("\n")
-    if "\n" in line:
-        raise ValueError("bad_frame: embedded LF inside frame")
-    star = line.find("*")
-    if star < 0:
-        raise ValueError("bad_frame: missing '*' CRC delimiter")
-    if line.find("*", star + 1) >= 0:
-        raise ValueError("bad_frame: multiple '*' delimiters")
-    payload = line[:star]
-    crc_hex = line[star + 1 :]
-    if len(crc_hex) != 4:
-        raise ValueError("bad_frame: CRC must be exactly 4 uppercase hex digits")
-    if any(ch not in "0123456789ABCDEF" for ch in crc_hex):
-        raise ValueError("bad_frame: CRC must use uppercase hex digits [0-9A-F]")
-    expected = int(crc_hex, 16)
-    actual = crc16_ccitt_false(payload.encode("utf-8"))
-    if actual != expected:
-        raise ValueError(f"bad_crc: expected {expected:04X}, computed {actual:04X}")
-    return payload
+__all__ = ["crc16_ccitt_false", "format_line_frame", "parse_line_frame"]
