@@ -38,6 +38,9 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any
 
+import numpy as np
+from scipy.stats import t as student_t
+
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 SRC_DIR = REPO_ROOT / "src"
 if str(SRC_DIR) not in sys.path:
@@ -66,6 +69,10 @@ R1_OHM = 10000.0
 C1_F = 946.7e-9
 RC_TAU_MS = 9.467
 Z_CM_TYP_OHM = 6.0e6
+Z_DIFF_TYP_OHM = 15.0e6
+Z_IN_SE_TYP_OHM = (Z_CM_TYP_OHM * Z_DIFF_TYP_OHM) / (Z_CM_TYP_OHM + Z_DIFF_TYP_OHM)
+ADC_SPAN_MS = 12.877
+ADC_MID_MS = ADC_SPAN_MS / 2.0
 EXPECTED_B1_MAC = "fc:01:2c:d2:08:44"
 EXPECTED_B2_MAC = "fc:01:2c:d2:2d:98"
 EXPECTED_B1_FW = "87f34060d08d8e838190b2a835be605c4b17e64cade00da94cb9407e14c4464b"
@@ -176,6 +183,9 @@ def _passing_bablok(x: Sequence[float], y: Sequence[float]) -> dict[str, Any]:
     m2 = m - round(0.5 * (m - c_gamma)) + neg_count
     ci_lo = slopes[min(max(0, m1), m - 1)]
     ci_hi = slopes[min(max(0, m2), m - 1)]
+    # Passing & Bablok (1983) 95% confidence interval for intercept
+    a_lo = statistics.median(yi - ci_hi * xi for xi, yi in zip(x, y, strict=True))
+    a_hi = statistics.median(yi - ci_lo * xi for xi, yi in zip(x, y, strict=True))
     # Passing & Bablok CUSUM linearity test (h = 1.36 for alpha = 0.05)
     diffs = [yi - (a + b * xi) for xi, yi in zip(x, y, strict=True)]
     n_pos = sum(1 for d in diffs if d > 0.0)
@@ -198,30 +208,60 @@ def _passing_bablok(x: Sequence[float], y: Sequence[float]) -> dict[str, Any]:
     return {
         "n": n, "total_pairs": n * (n - 1) // 2,
         "used_slopes": m, "ties_0_0": ties_00,
+        "vertical_ties_total": vert_pos + vert_neg,
         "vertical_pos_inf": vert_pos, "vertical_neg_inf": vert_neg,
         "neg_one_excluded": neg_one_excl,
         "k_offset_neg_lt_minus1": neg_count,
         "slope": b, "slope_ci95": [ci_lo, ci_hi],
-        "intercept": a,
+        "intercept": a, "intercept_ci95": [a_lo, a_hi],
         "cusum_linearity_h_stat": h_stat,
         "cusum_linearity_pass_0p05": h_stat < 1.36,
     }
 
 
-def _deming(x: Sequence[float], y: Sequence[float], lam: float) -> dict[str, float]:
-    """Deming regression of y on x with lambda = var(eps_y) / var(eps_x)."""
+def _deming_point(x: Sequence[float], y: Sequence[float], lam: float) -> tuple[float, float]:
+    """Point estimate (slope, intercept) for Deming regression of y on x."""
     n = len(x)
     mx, my = math.fsum(x) / n, math.fsum(y) / n
     sxx = math.fsum((xi - mx) ** 2 for xi in x) / (n - 1)
     syy = math.fsum((yi - my) ** 2 for yi in y) / (n - 1)
     sxy = math.fsum((xi - mx) * (yi - my) for xi, yi in zip(x, y, strict=True)) / (n - 1)
     if sxy == 0.0:
-        return {"lambda": lam, "slope": 0.0, "intercept": my}
+        return 0.0, my
     diff = syy - lam * sxx
     sign = 1.0 if sxy > 0.0 else -1.0
     b = (diff + sign * math.sqrt(diff * diff + 4.0 * lam * sxy * sxy)) / (2.0 * sxy)
-    a = my - b * mx
-    return {"lambda": lam, "slope": b, "intercept": a}
+    return b, my - b * mx
+
+
+def _deming(x: Sequence[float], y: Sequence[float], lam: float) -> dict[str, Any]:
+    """Deming regression of y on x with lambda = var(eps_y) / var(eps_x) and Linnet (1993) jackknife SE/CI."""
+    b, a = _deming_point(x, y, lam)
+    n = len(x)
+    if n < 3:
+        return {"lambda": lam, "slope": b, "intercept": a}
+    jk_b: list[float] = []
+    jk_a: list[float] = []
+    for i in range(n):
+        bi, ai = _deming_point([*x[:i], *x[i + 1 :]], [*y[:i], *y[i + 1 :]], lam)
+        jk_b.append(bi)
+        jk_a.append(ai)
+    mb = math.fsum(jk_b) / n
+    ma = math.fsum(jk_a) / n
+    scale = (n - 1) / float(n)
+    se_b = math.sqrt(scale * math.fsum((v - mb) ** 2 for v in jk_b))
+    se_a = math.sqrt(scale * math.fsum((v - ma) ** 2 for v in jk_a))
+    t_crit = float(student_t.ppf(1.0 - ALPHA / 2.0, df=max(1, n - 2)))
+    return {
+        "lambda": lam,
+        "df_t": max(1, n - 2),
+        "slope": b,
+        "slope_jackknife_se": se_b,
+        "slope_ci95": [b - t_crit * se_b, b + t_crit * se_b],
+        "intercept": a,
+        "intercept_jackknife_se": se_a,
+        "intercept_ci95": [a - t_crit * se_a, a + t_crit * se_a],
+    }
 
 
 def _zf(label: str, n: int) -> dict[str, Any]:
@@ -246,19 +286,19 @@ def _gum_budget(d_pct: float, s_a_ana_pp: float, s_a_dig_pp: float, *, n_rep: in
     # 2. ADS1115 internal reference/gain error (TI SBAS444: +/-0.15% max @ 25 C, rectangular)
     u_ads_gain_pp = d_pct * (0.0015 / math.sqrt(3.0))
     # 3. ADS1115 offset (TI SBAS444: +/-3 LSB max @ 125 uV = 0.375 mV) + 1/8 LSB avg quantization
-    u_ads_off_pp = ((0.000375 / VREF_B1_V * 100.0) / math.sqrt(3.0)) ** 2
-    u_ads_lsb_pp = ((0.000125 / 8.0 / VREF_B1_V * 100.0) / math.sqrt(12.0)) ** 2
-    u_ads_off_comb_pp = math.sqrt(u_ads_off_pp + u_ads_lsb_pp)
-    # 4. R1 +/-5% and Z_CM +/-20% loading uncertainty combined in quadrature (JCGM 100:2008)
-    u_r1_load = d_pct * (R1_OHM * 0.05 / Z_CM_TYP_OHM) / math.sqrt(3.0)
-    u_zcm_load = d_pct * (R1_OHM * 0.20 / Z_CM_TYP_OHM) / math.sqrt(3.0)
-    u_r_load_pp = math.sqrt(u_r1_load * u_r1_load + u_zcm_load * u_zcm_load)
+    u_ads_off_var_pp2 = ((0.000375 / VREF_B1_V * 100.0) / math.sqrt(3.0)) ** 2
+    u_ads_lsb_var_pp2 = ((0.000125 / 8.0 / VREF_B1_V * 100.0) / math.sqrt(12.0)) ** 2
+    u_ads_off_comb_pp = math.sqrt(u_ads_off_var_pp2 + u_ads_lsb_var_pp2)
+    # 4. Single-ended loading: R1 +/-5% and Z_in_SE = Z_CM || Z_DIFF (~4.286 MOhm, +/-20%) in quadrature (JCGM 100:2008)
+    u_r1_load = d_pct * (R1_OHM * 0.05 / Z_IN_SE_TYP_OHM) / math.sqrt(3.0)
+    u_zin_load = d_pct * (R1_OHM * 0.20 / Z_IN_SE_TYP_OHM) / math.sqrt(3.0)
+    u_r_load_pp = math.sqrt(u_r1_load * u_r1_load + u_zin_load * u_zin_load)
     # 5. Exact periodic square-wave RC ripple (unaveraged conservative bound, 1/(2*sqrt(3)))
     d_frac = max(0.0, min(1.0, d_pct / 100.0))
     x = 1.0 / RC_TAU_MS  # 1 ms PWM period / tau_ms
     denom = 1.0 - math.exp(-x)
     if 0.0 < d_frac < 1.0 and denom > 1e-12:
-        atten = Z_CM_TYP_OHM / (R1_OHM + Z_CM_TYP_OHM)
+        atten = Z_IN_SE_TYP_OHM / (R1_OHM + Z_IN_SE_TYP_OHM)
         ripple_pp_v = (
             VREF_B1_V * atten
             * (1.0 - math.exp(-d_frac * x))
@@ -268,8 +308,8 @@ def _gum_budget(d_pct: float, s_a_ana_pp: float, s_a_dig_pp: float, *, n_rep: in
     else:
         ripple_pp_v = 0.0
     u_ripple_pp = (ripple_pp_v / VREF_B1_V * 100.0) / (2.0 * math.sqrt(3.0))
-    # 6. Residual RC transient from cfg settle + 10 ms capture + ~6.4 ms ADS1115 midpoint
-    t_eff_ms = settle_ms + 10.0 + 6.4
+    # 6. Residual RC transient from cfg settle + 10 ms capture + 6.4385 ms ADS1115 midpoint (12.877 ms / 2)
+    t_eff_ms = settle_ms + 10.0 + ADC_MID_MS
     tau_wc_ms = RC_TAU_MS * 1.05  # R1 +5% upper tolerance
     u_settle_pp = (100.0 * math.exp(-t_eff_ms / tau_wc_ms)) / math.sqrt(3.0)
     # 7. LEDC 10-bit quantization (1/1024 / sqrt(12))
@@ -283,19 +323,54 @@ def _gum_budget(d_pct: float, s_a_ana_pp: float, s_a_dig_pp: float, *, n_rep: in
     )
     u_c_single = math.sqrt(u_a_single * u_a_single + u_b_pp * u_b_pp)
     u_c_mean = math.sqrt(u_a_mean * u_a_mean + u_b_pp * u_b_pp)
+    df_a = max(1, n_rep - 1)
+    nu_eff_single = (u_c_single**4) / ((u_a_single**4) / df_a) if u_a_single > 0.0 else math.inf
+    nu_eff_mean = (u_c_mean**4) / ((u_a_mean**4) / df_a) if u_a_mean > 0.0 else math.inf
+    # JCGM 101:2008 deterministic Monte Carlo convolution (200,000 draws, centered at nominal divider drop)
+    rng = np.random.default_rng(20261228 + round(d_pct * 100) + round(settle_ms))
+    n_mc = 200_000
+    a_vref = d_pct * (dmm_half_width_v / VREF_B1_V)
+    a_gain = d_pct * 0.0015
+    a_off = 0.000375 / VREF_B1_V * 100.0
+    a_lsb = 0.000125 / 8.0 / VREF_B1_V * 100.0 * 0.5
+    a_r1 = d_pct * (R1_OHM * 0.05 / Z_IN_SE_TYP_OHM)
+    a_zin = d_pct * (R1_OHM * 0.20 / Z_IN_SE_TYP_OHM)
+    a_rip = (ripple_pp_v / VREF_B1_V * 100.0) * 0.5
+    a_set = 100.0 * math.exp(-t_eff_ms / tau_wc_ms)
+    a_q = (100.0 / 1024.0) * 0.5
+    draws = (
+        rng.normal(0.0, u_a_single, n_mc)
+        + rng.uniform(-a_vref, a_vref, n_mc)
+        + rng.uniform(-a_gain, a_gain, n_mc)
+        + rng.uniform(-a_off, a_off, n_mc)
+        + rng.uniform(-a_lsb, a_lsb, n_mc)
+        + rng.uniform(-a_r1, a_r1, n_mc)
+        + rng.uniform(-a_zin, a_zin, n_mc)
+        + rng.uniform(-a_rip, a_rip, n_mc)
+        + rng.uniform(-a_set, a_set, n_mc)
+        + rng.uniform(-a_q, a_q, n_mc)
+    )
+    mc_half_95 = float(0.5 * (np.quantile(draws, 0.975) - np.quantile(draws, 0.025)))
+    gum_cov = float(np.mean(np.abs(draws) <= 2.0 * u_c_single))
+    var_tot = u_c_single * u_c_single if u_c_single > 0.0 else 1.0
     return {
         "duty_pct": d_pct,
+        "z_in_se_typ_ohm": Z_IN_SE_TYP_OHM,
+        "nominal_divider_drop_pp": -d_pct * (R1_OHM / (R1_OHM + Z_IN_SE_TYP_OHM)),
         "settle_plus_capture_plus_adc_mid_ms": t_eff_ms,
+        "adc_mid_ms": ADC_MID_MS,
         "dmm_assumed_half_width_v": dmm_half_width_v,
         "u_a_single_pp": u_a_single,
         "u_a_mean_pp": u_a_mean,
         "u_a_dig_single_pp": s_a_dig_pp,
         "u_vref_dmm_pp": u_vref_pp,
+        "u_vref_dmm_var_share_pct": 100.0 * (u_vref_pp * u_vref_pp) / var_tot,
         "u_ads_gain_pp": u_ads_gain_pp,
         "u_ads_offset_and_lsb_pp": u_ads_off_comb_pp,
-        "u_r1_zcm_load_pp": u_r_load_pp,
+        "u_r1_zin_se_load_pp": u_r_load_pp,
         "ripple_pp_mv_exact": ripple_pp_v * 1000.0,
         "u_ripple_pp": u_ripple_pp,
+        "u_ripple_var_share_pct": 100.0 * (u_ripple_pp * u_ripple_pp) / var_tot,
         "u_settle_transient_pp": u_settle_pp,
         "u_quant_10bit_pp": u_quant_pp,
         "u_b_combined_pp": u_b_pp,
@@ -303,6 +378,11 @@ def _gum_budget(d_pct: float, s_a_ana_pp: float, s_a_dig_pp: float, *, n_rep: in
         "U_k2_single_pp": 2.0 * u_c_single,
         "u_c_mean_pp": u_c_mean,
         "U_k2_mean_pp": 2.0 * u_c_mean,
+        "jcgm101_mc_half_95_single_pp": mc_half_95,
+        "gum_k2_mc_empirical_coverage": gum_cov,
+        "nu_eff_single_formal": nu_eff_single if math.isfinite(nu_eff_single) else None,
+        "nu_eff_mean_formal": nu_eff_mean if math.isfinite(nu_eff_mean) else None,
+        "annex_g65_rectangular_dominant_caveat": True,
     }
 
 
@@ -354,6 +434,36 @@ def _summarize_sweep_block(steps: Sequence[dict[str, Any]], label: str) -> dict[
         else:
             d_n += 1
     mc = fff.exact_mcnemar_test(a_b, b_d_only, c_a_only, d_n)
+    # Cluster-aware session-level exact binomial and mid-p McNemar (Fagerland et al., 2013)
+    by_sess: dict[int, list[tuple[bool, bool]]] = {}
+    for s in m3:
+        dig_hit = int(s["board2"]["step_fault_flag"]) != 0
+        ana_hit = abs(float(s["board2"]["duty_pct_analog"]) - _d1024(int(s["board1"]["duty_cmd"]))) > 5.0
+        by_sess.setdefault(int(s["seed"]), []).append((dig_hit, ana_hit))
+    sb = sc = 0
+    for pairs in by_sess.values():
+        d_any = any(dh for dh, _ in pairs)
+        a_any = any(ah for _, ah in pairs)
+        if d_any and not a_any:
+            sb += 1
+        elif not d_any and a_any:
+            sc += 1
+    sn = sb + sc
+    if sn > 0:
+        mc_s = fff.exact_mcnemar_test(0, sb, sc, 0)
+        k_min = min(sb, sc)
+        mid_p = 0.5 * math.comb(sn, k_min) * (0.5**sn) + math.fsum(
+            math.comb(sn, i) * (0.5**sn) for i in range(k_min)
+        )
+        mid_p_two = min(1.0, 2.0 * mid_p)
+        sess_mc = {
+            "n_sessions": len(by_sess),
+            "discordant_b_c": [sb, sc],
+            "exact_p_value": float(mc_s.p_value),
+            "mid_p_value": float(mid_p_two),
+        }
+    else:
+        sess_mc = None
     m0 = [s for s in steps if int(s["oracle_mode"]) == 0]
     ana_res0 = [float(s["board2"]["duty_pct_analog"]) - _d1024(int(s["board1"]["duty_cmd"])) for s in m0]
     dig_res0 = [float(s["board2"]["duty_pct_digital"]) - _d1024(int(s["board1"]["duty_cmd"])) for s in m0]
@@ -363,7 +473,10 @@ def _summarize_sweep_block(steps: Sequence[dict[str, Any]], label: str) -> dict[
         "fault_detection": fd, "cell_counts": cells,
         "mode3_dual_vs_ads1115_only_mcnemar": {
             "table_a_b_c_d": [a_b, b_d_only, c_a_only, d_n],
-            "p_value": float(mc.p_value), "odds_ratio": float(mc.odds_ratio),
+            "p_value": float(mc.p_value),
+            "odds_ratio": float(mc.odds_ratio),
+            "odds_ratio_haldane_anscombe_0p5": float((b_d_only + 0.5) / (c_a_only + 0.5)),
+            "session_level": sess_mc,
         },
         "clean_mode0_digital_res_1024": _stats(dig_res0),
         "clean_mode0_analog_res_1024": _stats(ana_res0),
@@ -546,6 +659,34 @@ def main() -> int:
         else:
             lam = 1.0
             lam_src = "fallback_1.0_zero_repeatability_variance"
+        # n=13 level-mean Passing-Bablok & Deming (removes within-level replicate clustering)
+        by_dc: dict[int, list[tuple[float, float, float]]] = {}
+        for dc, d_val, a_val, v_val in zip(dcs, dig, ana, volts, strict=True):
+            by_dc.setdefault(dc, []).append((d_val, a_val, v_val))
+        lvl_dcs = sorted(by_dc)
+        lvl_dig = [math.fsum(t[0] for t in by_dc[dc]) / len(by_dc[dc]) for dc in lvl_dcs]
+        lvl_ana = [math.fsum(t[1] for t in by_dc[dc]) / len(by_dc[dc]) for dc in lvl_dcs]
+        lvl_v = [math.fsum(t[2] for t in by_dc[dc]) / len(by_dc[dc]) for dc in lvl_dcs]
+        lvl_frac1024 = [_d1024(dc) / 100.0 for dc in lvl_dcs]
+        lvl_lin = _ols_fit(lvl_frac1024, lvl_v)
+        lvl_res_mv = {
+            str(dc): (v - (lvl_lin["intercept"] + lvl_lin["slope"] * f)) * 1000.0
+            for dc, f, v in zip(lvl_dcs, lvl_frac1024, lvl_v, strict=True)
+        }
+        # Quadratic bow fit b0 + b1*d + b2*d*(1-d) on d = 0..980 (excludes promoted d=1023 endpoint)
+        idx_sub = [i for i, dc in enumerate(lvl_dcs) if dc < PWM_MAX]
+        design = np.column_stack([
+            np.ones(len(idx_sub)),
+            np.array([lvl_frac1024[i] for i in idx_sub]),
+            np.array([lvl_frac1024[i] * (1.0 - lvl_frac1024[i]) for i in idx_sub]),
+        ])
+        y_sub = np.array([lvl_v[i] for i in idx_sub])
+        lin_sub = _ols_fit([lvl_frac1024[i] for i in idx_sub], [lvl_v[i] for i in idx_sub])
+        beta_q, *_ = np.linalg.lstsq(design, y_sub, rcond=None)
+        res_q = y_sub - design @ beta_q
+        v_1023_mean = math.fsum(t[2] for t in by_dc[PWM_MAX]) / len(by_dc[PWM_MAX])
+        pred_1023_raw = lin_sub["intercept"] + lin_sub["slope"] * (PWM_MAX / float(PWM_MOD))
+        pred_1023_full = lin_sub["intercept"] + lin_sub["slope"] * 1.0
         lin_res[skey] = {
             "n": len(rows), "n_interior": len(int_idx),
             "fp_count": sum(1 for r in rows if int(r["board2"]["step_fault_flag"]) != 0),
@@ -559,14 +700,30 @@ def main() -> int:
             "analog_vs_digital_bland_altman": bland_altman_stats(dig, ana),
             "analog_vs_digital_ccc": lins_ccc(dig, ana),
             "ols_voltage_vs_frac1024": _ols_fit([r / 100.0 for r in ref1024], volts),
+            "ols_voltage_13mean_residuals_mv": lvl_res_mv,
+            "ledc_1023_promotion_and_bow_fit_0_to_980": {
+                "lin_0_980_slope_v": lin_sub["slope"],
+                "lin_0_980_intercept_mv": lin_sub["intercept"] * 1000.0,
+                "lin_0_980_rmse_mv": lin_sub["residual_rmse"] * 1000.0,
+                "d1023_err_vs_1023_over_1024_mv": (v_1023_mean - pred_1023_raw) * 1000.0,
+                "d1023_err_vs_1024_over_1024_mv": (v_1023_mean - pred_1023_full) * 1000.0,
+                "quad_b0_mv": float(beta_q[0]) * 1000.0,
+                "quad_b1_v": float(beta_q[1]),
+                "quad_b2_d_1md_mv": float(beta_q[2]) * 1000.0,
+                "quad_midscale_sag_mv": float(beta_q[2]) * 250.0,
+                "quad_rmse_mv": float(np.sqrt(np.mean(res_q * res_q))) * 1000.0,
+                "d1023_err_vs_quad_mv": (v_1023_mean - float(beta_q[0] + beta_q[1])) * 1000.0,
+            },
             "ols_analog_pct_vs_ref1024": _ols_fit(ref1024, ana),
             "passing_bablok_analog_vs_digital": _passing_bablok(dig, ana),
+            "passing_bablok_level_means_n13": _passing_bablok(lvl_dig, lvl_ana),
             "deming_analog_vs_digital": {
                 **_deming(dig, ana, lam),
                 "lambda_source": lam_src,
                 "var_analog_rep_pp2": var_a_rep,
                 "var_digital_rep_pp2": var_d_rep,
             },
+            "deming_level_means_n13": _deming(lvl_dig, lvl_ana, lam),
             "endpoint_d0_volts": _stats([v for d, v in zip(dcs, volts, strict=True) if d == 0]),
             "endpoint_d1023_volts": _stats([v for d, v in zip(dcs, volts, strict=True) if d == 1023]),
         }
@@ -619,6 +776,9 @@ def main() -> int:
         r1_d = fff.lag1_autocorrelation(dig_r)
         r1_a = fff.lag1_autocorrelation(ana_r)
         r1_ac = fff.lag1_autocorrelation(ana_cal_r)
+        r1_d_mp = fff.lag1_autocorr_marriott_pope(dig_r)
+        r1_a_mp = fff.lag1_autocorr_marriott_pope(ana_r)
+        r1_ac_mp = fff.lag1_autocorr_marriott_pope(ana_cal_r)
         clean40_res[kname] = {
             "n": len(steps), "duty_cmd_min_max": [min(dcs), max(dcs)],
             "duty_cmd_final": dcs[-1],
@@ -626,12 +786,15 @@ def main() -> int:
             "digital_res_1024": _stats(dig_r),
             "analog_res_1024": _stats(ana_r),
             "analog_cal_res_1024": _stats(ana_cal_r),
-            "digital_rho1": r1_d, "digital_rho1_mp": fff.lag1_autocorr_marriott_pope(dig_r),
+            "digital_rho1": r1_d, "digital_rho1_mp": r1_d_mp,
             "digital_neff": fff.effective_sample_size_ar1(len(dig_r), max(0.0, r1_d)),
-            "analog_rho1": r1_a, "analog_rho1_mp": fff.lag1_autocorr_marriott_pope(ana_r),
+            "digital_neff_mp": fff.effective_sample_size_ar1(len(dig_r), max(0.0, r1_d_mp)),
+            "analog_rho1": r1_a, "analog_rho1_mp": r1_a_mp,
             "analog_neff": fff.effective_sample_size_ar1(len(ana_r), max(0.0, r1_a)),
-            "analog_cal_rho1": r1_ac, "analog_cal_rho1_mp": fff.lag1_autocorr_marriott_pope(ana_cal_r),
+            "analog_neff_mp": fff.effective_sample_size_ar1(len(ana_r), max(0.0, r1_a_mp)),
+            "analog_cal_rho1": r1_ac, "analog_cal_rho1_mp": r1_ac_mp,
             "analog_cal_neff": fff.effective_sample_size_ar1(len(ana_cal_r), max(0.0, r1_ac)),
+            "analog_cal_neff_mp": fff.effective_sample_size_ar1(len(ana_cal_r), max(0.0, r1_ac_mp)),
             "cusum_dig_unfloored": _cusum_block(dig_r, sd_d, floor_pp=1e-6),
             "cusum_dig_floored_0p25": _cusum_block(dig_r, sd_d, floor_pp=0.25),
             "cusum_ana_unfloored": _cusum_block(ana_r, sd_a, floor_pp=1e-6),
@@ -708,8 +871,12 @@ def main() -> int:
         pus = _stats([float(r["board2"]["period_us"]) for r in rows])
         d_ana = _stats([float(r["board2"]["duty_pct_analog"]) for r in rows])
         d_dig = _stats([float(r["board2"]["duty_pct_digital"]) for r in rows])
+        dc_t = int(item["duty_target"])
+        m_t = int(item["mode"])
+        freq_t = 1000.0 if m_t == 0 else 2000.0
+        actual_w_us = ((1024 - dc_t) if dc_t > 512 else dc_t) / 1024.0 * (1_000_000.0 / freq_t)
         cliff_res[lbl] = {
-            "mode": item["mode"], "duty_target": item["duty_target"], "n": len(rows),
+            "mode": m_t, "duty_target": dc_t, "actual_pulse_or_notch_width_us": actual_w_us, "n": len(rows),
             "caught": caught, "escaped": len(rows) - caught,
             "flags": flags, "edges": edges,
             "periods": periods, "guard_fault": guard_faults,
@@ -722,8 +889,9 @@ def main() -> int:
     md_rows = diag["multiduty_interior_36"]
     md_res = _summarize_sweep_block(md_rows, "multiduty_3x4x3")
 
-    # Block J2: adversarial probe 120 (separating physically null dc0_m1 & dc1023_m2)
+    # Block J2: adversarial probe 120 (separating 2 null cases and all 4 DC-invariant cases)
     physically_null_cases = {"dc0_m1", "dc1023_m2"}
+    dc_invariant_null_cases = {"dc0_m1", "dc0_m3", "dc1023_m2", "dc1023_m3"}
     probe_res: dict[str, Any] = {}
     probe_step_count = 0
     for bkey, rows in diag["observability_probe_120"].items():
@@ -735,6 +903,9 @@ def main() -> int:
         dist_rows = [r for r in rows if int(r["mode"]) != 0 and str(r["case"]) not in physically_null_cases]
         dist_tp = sum(1 for r in dist_rows if int(r["board2"]["step_fault_flag"]) != 0)
         dist_fn = len(dist_rows) - dist_tp
+        dci_rows = [r for r in rows if int(r["mode"]) != 0 and str(r["case"]) not in dc_invariant_null_cases]
+        dci_tp = sum(1 for r in dci_rows if int(r["board2"]["step_fault_flag"]) != 0)
+        dci_fn = len(dci_rows) - dci_tp
         dc1_m0_fp = sum(1 for r in rows if str(r["case"]) == "dc1_m0" and int(r["board2"]["step_fault_flag"]) != 0)
         by_case: dict[str, Any] = {}
         for cname in sorted({str(r["case"]) for r in rows}):
@@ -752,6 +923,11 @@ def main() -> int:
             "distinguishable_fn": dist_fn,
             "distinguishable_total": len(dist_rows),
             "distinguishable_recall": dist_tp / len(dist_rows) if dist_rows else 0.0,
+            "dc_invariant_cases_excluded": sorted(dc_invariant_null_cases),
+            "excl4_tp": dci_tp,
+            "excl4_fn": dci_fn,
+            "excl4_total": len(dci_rows),
+            "excl4_recall": dci_tp / len(dci_rows) if dci_rows else 0.0,
             "dc1_m0_fp_count": dc1_m0_fp,
             "by_case": by_case,
         }
@@ -797,15 +973,23 @@ def main() -> int:
     )
 
     summary = {
-        "schema_version": "stage2_dual_board_pwm_rc_ads1115_analysis_v2",
+        "schema_version": "stage2_dual_board_pwm_rc_ads1115_analysis_v3",
         "generated_utc": datetime.now(UTC).isoformat(),
         "status_tag": "BENCH_EXECUTED",
         "n_source_files": len(file_hashes),
         "n_total_steps": total_steps,
         "hardware_identity": {
             "board1_dut": {"port": "COM6", "mac": EXPECTED_B1_MAC, "firmware_sha256": EXPECTED_B1_FW, "swarm": "0.13.0/b1cd7dd"},
-            "board2_guardian": {"port": "COM14", "mac": EXPECTED_B2_MAC, "firmware_sha256": EXPECTED_B2_FW, "swarm": "0.14.0/50f2d86", "sda": 14, "scl": 47, "ads1115": "0x48/8x/0xC3E3"},
+            "board2_guardian": {"port": "COM14", "mac": EXPECTED_B2_MAC, "firmware_sha256": EXPECTED_B2_FW, "swarm": "0.14.0/50f2d86 (tagged)", "sda": 14, "scl": 47, "ads1115": "0x48/8x/0xC3E3"},
             "dmm_metrology": diag["dmm_metrology"],
+            "followup_dmm_check_2026_12_28": {
+                "gnd_b1_minus_b2_mv": 1.0,
+                "board1_v_3v3_v": 3.291,
+                "board2_v_3v3_v": 3.310,
+                "pwm_active_during_check": False,
+                "gpio21_and_a0_at_d1023": "NOT_MEASURED",
+                "note": "GND offset is only 1 mV; Board 1 3V3 read 3.291 V (+7 mV vs 3.284 V pre-assembly), so unloaded rail drift does not explain the -39.4 mV endpoint deficit.",
+            },
         },
         "integrity": {
             "total_crc_errors_b1": tot_crc_b1,

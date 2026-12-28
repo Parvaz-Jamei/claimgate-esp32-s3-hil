@@ -1,0 +1,50 @@
+name: CI
+
+"on":
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    name: Ruff & Unit pytest (Python 3.12)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout claimgate-esp32-s3-hil
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          path: hil
+
+      - name: Checkout codontrace-genesis dependency
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: Parvaz-Jamei/codontrace-genesis
+          ref: a25ce9cd7b06d3933463077b2a994b71933e38a3
+          path: genesis
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d5838078e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pytest ruff numpy scipy pandas
+
+      - name: Lint modified v2 and v3 modules, scripts, and tests
+        working-directory: hil
+        run: |
+          ruff check --no-cache src/hil_study/dual_board_v2.py src/hil_study/fault_free_frontier.py scripts/analyze_stage2_dual_board.py scripts/run_stage2_dual_board_campaign.py scripts/run_stage3_mcpwm_campaign.py scripts/run_stage3b_mcpwm_campaign.py scripts/analyze_stage3_mcpwm.py tests/test_dual_board_v2.py
+
+      - name: Run unit tests (no live hardware)
+        working-directory: hil
+        env:
+          CODONTRACE_SRC: ${{ github.workspace }}/genesis/src
+          PYTHONPATH: ${{ github.workspace }}/genesis/src:${{ github.workspace }}/hil/src
+        run: |
+          pytest -q tests/test_dual_board_v2.py tests/test_protocol_v2.py tests/test_lineframe_interop.py tests/test_fault_free_frontier.py

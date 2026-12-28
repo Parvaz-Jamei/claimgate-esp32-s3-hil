@@ -329,6 +329,8 @@ def cusum_two_sided(
     *,
     steps_per_24h: int = 288,
     reset_on_alarm: bool = True,
+    reset_on_unmask: bool = False,
+    freeze_while_masked: bool = False,
     clean_mask: Sequence[bool] | None = None,
 ) -> CusumResult:
     """Two-sided tabular CUSUM delegating to ``codontrace.claimgate.zero_failure``."""
@@ -339,6 +341,8 @@ def cusum_two_sided(
         h=h,
         sigma0_floor=sigma0_floor,
         reset_on_alarm=reset_on_alarm,
+        reset_on_unmask=reset_on_unmask,
+        freeze_while_masked=freeze_while_masked,
         clean_mask=clean_mask,
         period_steps=steps_per_24h,
     )

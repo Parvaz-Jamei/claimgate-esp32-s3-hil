@@ -1141,7 +1141,8 @@ class _SimBoard1Transport:
                 u_cmd = 0.0 if (g_mg_dl < self.ctrl["hypo_cutoff_mg_dl"] or u_raw < 0.0) else min(U_MAX_MU_MIN_V2, u_raw)
             self.prev_g = g_mg_dl
             self.has_prev_g = True
-            duty_cmd = round((u_cmd / U_MAX_MU_MIN_V2) * PWM_MAX_DUTY_V2)
+            # Match firmware std::lround (half away from zero) rather than banker's round().
+            duty_cmd = math.floor((u_cmd / U_MAX_MU_MIN_V2) * PWM_MAX_DUTY_V2 + 0.5)
             duty_drive = duty_cmd
             u_drive = u_cmd
             freq_hz = 1000.0
@@ -1214,7 +1215,8 @@ class _SimBoard2Transport:
     Explicitly models:
     - First-order RC step response ``v(t) = v_target + (v0 - v_target) * exp(-t / tau)``.
     - Exact 1 kHz / 2 kHz periodic PWM steady-state ripple averaged over 8 ADS1115
-      samples (9.30 ms) at 860 SPS.
+      samples spanning 12.877 ms (1.6096 ms/sample measured with OS polling + I2C overhead;
+      midpoint 6.4385 ms vs nominal 8/860 = 9.302 ms).
     - R1 / Z_CM (10 kohm / 6 Mohm = 0.1664%) loading attenuation.
     - 0.125 mV/LSB quantization (+/-4.096 V PGA).
     - Parallel GPIO1 edge capture with R_prot / R_PD voltage divider check.
@@ -1257,7 +1259,10 @@ class _SimBoard2Transport:
         t_settle_s = self.settle_us * 1e-6
         atten = w.z_cm_ohm / (w.r1_ohm + w.z_cm_ohm)
         v_target = duty_frac * w.vref_true_v * atten
-        # Compute 8 ADS1115 samples spaced by 1/860 s after t_settle_s + 10 ms capture window.
+        # Compute 8 ADS1115 samples across measured 12.877 ms readout (OS polling + I2C overhead)
+        # after t_settle_s + 10 ms capture window (midpoint 6.4385 ms).
+        ads_total_s = 0.012877
+        sample_spacing_s = ads_total_s / float(ADS1115_SAMPLES)
         period_s = 1.0 / max(1.0, freq_hz)
         x = period_s / tau_s
         denom = 1.0 - math.exp(-x)
@@ -1265,7 +1270,7 @@ class _SimBoard2Transport:
         code_sum = 0
         v_last = w.v_cap_prev_v
         for k in range(ADS1115_SAMPLES):
-            t_k = t_settle_s + 0.010 + (k + 0.5) / ADS1115_SPS
+            t_k = t_settle_s + 0.010 + (k + 0.5) * sample_spacing_s
             v_env = v_target + (w.v_cap_prev_v - v_target) * math.exp(-t_k / tau_s)
             # Exact piecewise exponential RC steady-state ripple centered around v_target.
             if 0.0 < duty_frac < 1.0 and denom > 1e-12:
@@ -1813,6 +1818,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             "serial timeout during Board 2 RC settling and ADS1115 capture."
         )
     blind_guardian = not args.non_blind
+    out_raw = str(args.out).strip()
+    if not out_raw or out_raw == ".":
+        raise SystemExit("FAIL-CLOSED: --out must specify a non-empty file path.")
+    if args.out.is_symlink() or args.out.is_dir() or args.out.exists():
+        raise SystemExit(
+            f"FAIL-CLOSED: refusing to overwrite existing path or symlink {args.out}."
+        )
 
     with contextlib.ExitStack() as stack:
         ser1 = _PySerialLineTransport(p1, baud=args.baud, timeout_s=args.timeout_s, boot_wait_s=args.boot_wait_s)
@@ -1856,7 +1868,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "ch_disagree_pct": gcfg.ch_disagree_pct,
                 "vref_mv": gcfg.vref_mv,
             }
-            with args.out.open("w", encoding="utf-8", newline="\n") as fh:
+            with args.out.open("x", encoding="utf-8", newline="\n") as fh:
                 fh.write(
                     json.dumps(
                         {

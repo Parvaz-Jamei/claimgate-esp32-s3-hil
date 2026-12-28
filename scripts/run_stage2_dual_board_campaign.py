@@ -301,8 +301,8 @@ def _run_jsonl_session(
                         lats.append(float(b1_r["latency_us"]))
                     if isinstance(b2_r.get("meas_duration_us"), (int, float)):
                         meas_durs.append(float(b2_r["meas_duration_us"]))
-                    crc_b1 += int(b1_r.get("crc_errors", 0))
-                    crc_b2 += int(b2_r.get("crc_errors", 0))
+                    crc_b1 = max(crc_b1, int(b1_r.get("crc_errors", 0)))
+                    crc_b2 = max(crc_b2, int(b2_r.get("crc_errors", 0)))
                     fh.write(json.dumps({"record_type": "step", **rec}) + "\n")
                     fh.flush()
                     steps_written += 1
