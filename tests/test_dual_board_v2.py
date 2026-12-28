@@ -145,7 +145,7 @@ def test_blind_mode3_rc_attenuation_ablation() -> None:
 
 
 def test_rc_under_settled_vs_5tau_bias() -> None:
-    """Prove 0.5*tau (5 ms) produces severe RC lag bias vs 5*tau (50 ms) meeting LoA."""
+    """Prove 5 ms cfg settle (~2*tau incl. 10 ms capture + ADC mid) shows large RC lag vs 50 ms (~6.5*tau)."""
     u_steps = [0.0, 90.0, 0.0, 90.0, 0.0, 90.0, 0.0, 90.0]
 
     def _run_with_settle(settle_us: int) -> dict[str, float]:
@@ -164,11 +164,12 @@ def test_rc_under_settled_vs_5tau_bias() -> None:
         ba["ccc"] = lins_ccc(dig, ana)
         return ba
 
-    under = _run_with_settle(5_000)   # 0.5 * tau
-    full = _run_with_settle(50_000)   # 5.0 * tau
+    under = _run_with_settle(5_000)   # 5 ms cfg + 10 ms capture + ~4.6 ms ADC mid (~2.0 * tau)
+    full = _run_with_settle(50_000)   # 50 ms cfg + 10 ms capture + ~4.6 ms ADC mid (~6.5 * tau)
 
-    assert under["rmse"] > 20.0
-    assert under["ccc"] < 0.80
+    assert under["rmse"] > 8.0
+    assert under["rmse"] > 20.0 * full["rmse"]
+    assert under["ccc"] < 0.98
     assert full["rmse"] < 1.0
     assert full["max_abs_error"] < 2.0
     assert full["ccc"] > 0.999

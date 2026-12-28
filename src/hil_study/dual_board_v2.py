@@ -1257,29 +1257,30 @@ class _SimBoard2Transport:
         t_settle_s = self.settle_us * 1e-6
         atten = w.z_cm_ohm / (w.r1_ohm + w.z_cm_ohm)
         v_target = duty_frac * w.vref_true_v * atten
-        # Compute 8 ADS1115 samples spaced by 1/860 s starting after t_settle_s.
+        # Compute 8 ADS1115 samples spaced by 1/860 s after t_settle_s + 10 ms capture window.
         period_s = 1.0 / max(1.0, freq_hz)
         x = period_s / tau_s
         denom = 1.0 - math.exp(-x)
-        # Steady-state ripple extremes around v_target for duty cycle duty_frac.
-        if 0.0 < duty_frac < 1.0 and denom > 1e-12:
-            v_pp = (
-                w.vref_true_v
-                * atten
-                * (1.0 - math.exp(-duty_frac * x))
-                * (1.0 - math.exp(-(1.0 - duty_frac) * x))
-                / denom
-            )
-        else:
-            v_pp = 0.0
+        v_hi_ss = w.vref_true_v * atten
         code_sum = 0
         v_last = w.v_cap_prev_v
         for k in range(ADS1115_SAMPLES):
-            t_k = t_settle_s + (k + 0.5) / ADS1115_SPS
+            t_k = t_settle_s + 0.010 + (k + 0.5) / ADS1115_SPS
             v_env = v_target + (w.v_cap_prev_v - v_target) * math.exp(-t_k / tau_s)
-            # Residual periodic ripple evaluated at sample phase mod period_s.
-            phase = (t_k % period_s) / period_s
-            ripple = 0.5 * v_pp * math.sin(2.0 * math.pi * phase)
+            # Exact piecewise exponential RC steady-state ripple centered around v_target.
+            if 0.0 < duty_frac < 1.0 and denom > 1e-12:
+                e_on = math.exp(-duty_frac * x)
+                e_off = math.exp(-(1.0 - duty_frac) * x)
+                v_min_ss = v_hi_ss * e_off * (1.0 - e_on) / denom
+                v_max_ss = v_hi_ss * (1.0 - e_on) / denom
+                phase = (t_k % period_s) / period_s
+                if phase < duty_frac:
+                    v_ss = v_hi_ss + (v_min_ss - v_hi_ss) * math.exp(-phase * x)
+                else:
+                    v_ss = v_max_ss * math.exp(-(phase - duty_frac) * x)
+                ripple = v_ss - v_target
+            else:
+                ripple = 0.0
             v_inst = max(-4.096, min(4.095875, v_env + ripple))
             code_sum += round(v_inst / ADS1115_LSB_V)
             v_last = v_env
@@ -1340,8 +1341,8 @@ class _SimBoard2Transport:
                     "guard_max_hz": int(GUARD_MAX_FREQ_HZ),
                     "near_rail_votes": 17,
                     "near_rail_spacing_us": 577,
-                    "swarm_lib_version": "0.13.0",
-                    "swarm_lib_commit": "b1cd7dd",
+                    "swarm_lib_version": "0.14.0",
+                    "swarm_lib_commit": "50f2d86",
                     "frame_mode": "crc16" if self.crc16_mode else "raw",
                     "crc_errors": self.crc_errors,
                     "format_errors": 0,
@@ -1618,7 +1619,7 @@ class _SimBoard2Transport:
                     "guard_fault": guard_fault,
                     "guard_mode": guard_mode,
                     "settle_us": self.settle_us,
-                    "meas_duration_us": self.settle_us + 10000 + 9302,
+                    "meas_duration_us": self.settle_us + 10000 + 12877,
                     "crc_errors": self.crc_errors,
                 }
             )
