@@ -335,3 +335,88 @@ def test_single_board_serial_transport_closes_on_boot_wait_interrupt(
     with pytest.raises(KeyboardInterrupt, match="simulated ctrl-c"):
         sb_mod._SingleBoardSerialTransport("COM9", boot_wait_s=0.5)
     assert closed_state["closed"] is True
+
+
+def test_single_board_rts_reset_provenance_latency_summary_and_seed_warning(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out_file = tmp_path / "sb_r2.jsonl"
+    rts_events: list[tuple[str, bool]] = []
+
+    class _FakeRtsSerial:
+        def __init__(self, port: str, baudrate: int, timeout: float, write_timeout: float) -> None:
+            self._mock = MockFirmwareV2Transport(transport_mode="single_board_pwm")
+            self._reply = b""
+
+        def __setattr__(self, name: str, value: object) -> None:
+            if name in ("dtr", "rts"):
+                rts_events.append((name, bool(value)))
+            object.__setattr__(self, name, value)
+
+        def reset_input_buffer(self) -> None:
+            return None
+
+        def write(self, data: bytes) -> int:
+            self._reply = self._mock.send_line(data.decode("utf-8")).encode("utf-8")
+            return len(data)
+
+        def flush(self) -> None:
+            return None
+
+        def readline(self) -> bytes:
+            return self._reply
+
+        def close(self) -> None:
+            return None
+
+    monkeypatch.setitem(sys.modules, "serial", types.SimpleNamespace(Serial=_FakeRtsSerial))
+    monkeypatch.setattr(sb_mod.time, "sleep", lambda _s: None)
+
+    rc = sb_mod.main(
+        [
+            "--port",
+            "COM9",
+            "--boot-wait-s",
+            "0.0",
+            "--rts-reset",
+            "--seed",
+            "2001",
+            "--steps",
+            "4",
+            "--modes",
+            "0,1,2,3",
+            "--reset-between-modes",
+            "--dmm-r-prot-ohm",
+            "998.5",
+            "--dmm-vref-b1-v",
+            "3.294",
+            "--out",
+            str(out_file),
+        ]
+    )
+    assert rc == 0
+    captured = capsys.readouterr()
+    assert "EVAL_SEEDS_V2" in captured.err
+    assert ("dtr", False) in rts_events
+    assert ("rts", True) in rts_events
+    assert ("rts", False) in rts_events
+
+    lines = [json.loads(ln) for ln in out_file.read_text(encoding="utf-8").splitlines()]
+    hdr, summary = lines[0], lines[-1]
+    assert hdr["timestamp_utc"]
+    assert hdr["seed"] == 2001
+    assert hdr["reset_method"] == "rts_hardware_reset"
+    assert hdr["rts_reset_pulsed"] is True
+    assert hdr["chip_rev"] == 2
+    assert hdr["dmm_r_prot_ohm"] == 998.5
+    assert hdr["dmm_vref_b1_v"] == 3.294
+    assert hdr["latency_header_placeholder"] is True
+    assert summary["timestamp_utc"]
+    assert summary["latency_us_summary"]["count"] == 4
+    assert summary["latency_us_summary"]["min_us"] is not None
+    assert summary["latency_us_summary"]["p99_us"] is not None
+
+    with pytest.raises(SystemExit, match="dmm-r-prot-ohm"):
+        sb_mod.main(["--port", "COM9", "--dmm-r-prot-ohm", "-1.0", "--out", str(out_file)])
+    with pytest.raises(SystemExit, match="dmm-vref-b1-v"):
+        sb_mod.main(["--port", "COM9", "--dmm-vref-b1-v", "nan", "--out", str(out_file)])

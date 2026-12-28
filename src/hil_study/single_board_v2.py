@@ -15,8 +15,11 @@ import contextlib
 import json
 import math
 import re
+import statistics
+import sys
 import time
 from collections.abc import Sequence
+from datetime import UTC, datetime
 from pathlib import Path
 
 from hil_study.protocol_v2 import (
@@ -28,6 +31,52 @@ from hil_study.protocol_v2 import (
 )
 
 _MODE_TOKEN_RE = re.compile(r"[0-3]")
+_RESET_METHODS = (
+    "unspecified",
+    "flash_poweron",
+    "cold_usb_power_cycle",
+    "rts_hardware_reset",
+    "soft_reset",
+)
+# Espressif ESP32-S3 Datasheet tRST >= 50 us; use 120 ms for CH343 RC auto-reset margin.
+_RTS_RESET_PULSE_S = 0.120
+_RESERVED_EVAL_SEED_RANGE = (2001, 2040)
+
+
+def _linear_percentile(values: Sequence[float], pct: float) -> float:
+    """Linear-interpolation percentile matching numpy default for sorted samples."""
+    ordered = sorted(values)
+    if len(ordered) == 1:
+        return float(ordered[0])
+    pos = (len(ordered) - 1) * (pct / 100.0)
+    lo = math.floor(pos)
+    hi = math.ceil(pos)
+    if lo == hi:
+        return float(ordered[lo])
+    return float(ordered[lo] + (ordered[hi] - ordered[lo]) * (pos - lo))
+
+
+def _latency_summary(latencies_us: Sequence[float]) -> dict[str, float | int | None]:
+    """Compute firmware compute-only latency summary for the JSONL summary record."""
+    if not latencies_us:
+        return {
+            "count": 0,
+            "min_us": None,
+            "median_us": None,
+            "p95_us": None,
+            "p99_us": None,
+            "max_us": None,
+            "mean_us": None,
+        }
+    return {
+        "count": len(latencies_us),
+        "min_us": float(min(latencies_us)),
+        "median_us": float(statistics.median(latencies_us)),
+        "p95_us": _linear_percentile(latencies_us, 95.0),
+        "p99_us": _linear_percentile(latencies_us, 99.0),
+        "max_us": float(max(latencies_us)),
+        "mean_us": float(statistics.fmean(latencies_us)),
+    }
 
 
 def _parse_modes(raw: str) -> tuple[int, ...]:
@@ -63,6 +112,7 @@ class _SingleBoardSerialTransport:
         baud: int = 115200,
         timeout_s: float = 2.0,
         boot_wait_s: float = 2.0,
+        rts_reset: bool = False,
     ) -> None:
         import serial  # type: ignore[import-not-found,import-untyped]
 
@@ -79,6 +129,12 @@ class _SingleBoardSerialTransport:
             write_timeout=timeout_s,
         )
         try:
+            # Explicit DTR=False, RTS pulse resets ESP32-S3 out of persistent CH343 CRC16 RAM state.
+            if rts_reset:
+                self._ser.dtr = False
+                self._ser.rts = True
+                time.sleep(_RTS_RESET_PULSE_S)
+                self._ser.rts = False
             # ESP32-S3 USB-UART DTR/RTS reset + ROM bootloader chatter + setup() takes ~0.6-1.8 s.
             if boot_wait_s > 0.0:
                 time.sleep(boot_wait_s)
@@ -99,6 +155,9 @@ class _SingleBoardSerialTransport:
         return line
 
     def close(self) -> None:
+        with contextlib.suppress(Exception):
+            self._ser.dtr = False
+            self._ser.rts = False
         self._ser.close()
 
 
@@ -124,6 +183,29 @@ def _parse_cli_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--out", type=Path, default=Path("single_board_v2_bench.jsonl"))
     parser.add_argument("--raw-framing", action="store_true", help="Disable CRC-16 line framing.")
+    parser.add_argument(
+        "--rts-reset",
+        action="store_true",
+        help="Pulse RTS low-to-high (120 ms) before boot wait to clear persistent CH343 CRC16 state.",
+    )
+    parser.add_argument(
+        "--reset-method",
+        choices=_RESET_METHODS,
+        default="unspecified",
+        help="Reset provenance tag recorded in the JSONL header (auto-set to rts_hardware_reset with --rts-reset).",
+    )
+    parser.add_argument(
+        "--dmm-r-prot-ohm",
+        type=float,
+        default=None,
+        help="Optional multimeter-measured R_prot resistance in ohms (logged in provenance).",
+    )
+    parser.add_argument(
+        "--dmm-vref-b1-v",
+        type=float,
+        default=None,
+        help="Optional multimeter-measured Board 1 3.3 V rail in volts (logged in provenance).",
+    )
     return parser.parse_args(argv)
 
 
@@ -157,15 +239,31 @@ def main(argv: Sequence[str] | None = None) -> int:
         raise SystemExit(f"FAIL-CLOSED: --steps must be in [1, {MAX_STEP_INDEX_V2 + 1}], got {args.steps}.")
     if not (0 <= args.glucose_x100 <= 100_000):
         raise SystemExit(f"FAIL-CLOSED: --glucose-x100 out of range [0, 100000], got {args.glucose_x100}.")
+    if args.dmm_r_prot_ohm is not None and (not math.isfinite(args.dmm_r_prot_ohm) or args.dmm_r_prot_ohm <= 0.0):
+        raise SystemExit(f"FAIL-CLOSED: --dmm-r-prot-ohm must be finite and > 0.0, got {args.dmm_r_prot_ohm!r}.")
+    if args.dmm_vref_b1_v is not None and (not math.isfinite(args.dmm_vref_b1_v) or args.dmm_vref_b1_v <= 0.0):
+        raise SystemExit(f"FAIL-CLOSED: --dmm-vref-b1-v must be finite and > 0.0, got {args.dmm_vref_b1_v!r}.")
+    if _RESERVED_EVAL_SEED_RANGE[0] <= args.seed <= _RESERVED_EVAL_SEED_RANGE[1]:
+        print(
+            f"WARNING: --seed={args.seed} falls inside reserved EVAL_SEEDS_V2 "
+            f"({_RESERVED_EVAL_SEED_RANGE[0]}..{_RESERVED_EVAL_SEED_RANGE[1]}); "
+            "use a disjoint smoke-seed block (e.g. 8001..8999) for bench runs.",
+            file=sys.stderr,
+        )
+    reset_method = str(args.reset_method)
+    if args.rts_reset and reset_method == "unspecified":
+        reset_method = "rts_hardware_reset"
     modes = _parse_modes(str(args.modes))
 
     with contextlib.ExitStack() as stack:
-        ser = _SingleBoardSerialTransport(
-            port,
-            baud=args.baud,
-            timeout_s=args.timeout_s,
-            boot_wait_s=args.boot_wait_s,
-        )
+        transport_kwargs: dict[str, object] = {
+            "baud": args.baud,
+            "timeout_s": args.timeout_s,
+            "boot_wait_s": args.boot_wait_s,
+        }
+        if args.rts_reset:
+            transport_kwargs["rts_reset"] = True
+        ser = _SingleBoardSerialTransport(port, **transport_kwargs)  # type: ignore[arg-type]
 
         def _safe_close(t: _SingleBoardSerialTransport) -> None:
             with contextlib.suppress(Exception):
@@ -202,17 +300,28 @@ def main(argv: Sequence[str] | None = None) -> int:
             _configure_default_ctrl(client)
 
             args.out.parent.mkdir(parents=True, exist_ok=True)
+            started_utc = datetime.now(UTC).isoformat()
             with args.out.open("w", encoding="utf-8", newline="\n") as fh:
                 fh.write(
                     json.dumps(
                         {
                             "record_type": "provenance",
+                            "timestamp_utc": started_utc,
                             "bench_executed": True,
                             "status_tag": "BENCH_EXECUTED",
                             "transport_mode": "single_board_pwm",
                             "framing": "raw" if args.raw_framing else "crc16",
+                            "seed": int(args.seed),
                             "modes": list(modes),
                             "reset_between_modes": bool(args.reset_between_modes),
+                            "reset_method": reset_method,
+                            "rts_reset_pulsed": bool(args.rts_reset),
+                            "chip_rev": hello.get("chip_rev"),
+                            "swarm_lib_version": hello.get("swarm_lib_version"),
+                            "swarm_lib_commit": hello.get("swarm_lib_commit"),
+                            "dmm_r_prot_ohm": args.dmm_r_prot_ohm,
+                            "dmm_vref_b1_v": args.dmm_vref_b1_v,
+                            "latency_header_placeholder": True,
                             "selftest_pass": True,
                             "selftest_max_err_pct": max_err_pct,
                             "provenance": prov.to_dict(),
@@ -222,6 +331,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 )
                 fh.flush()
                 steps_written = 0
+                latencies_us: list[float] = []
                 run_error: str | None = None
                 prev_mode: int | None = None
                 try:
@@ -231,6 +341,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                             client.reset()
                             _configure_default_ctrl(client)
                         rec = client.step(args.seed, k, args.glucose_x100, arm=1, mode=mode)
+                        lat_val = rec.get("latency_us")
+                        if isinstance(lat_val, (int, float)) and not isinstance(lat_val, bool):
+                            latencies_us.append(float(lat_val))
                         fh.write(
                             json.dumps(
                                 {
@@ -254,12 +367,14 @@ def main(argv: Sequence[str] | None = None) -> int:
                         json.dumps(
                             {
                                 "record_type": "summary",
+                                "timestamp_utc": datetime.now(UTC).isoformat(),
                                 "bench_executed": True,
                                 "status_tag": "BENCH_EXECUTED",
                                 "transport_mode": "single_board_pwm",
                                 "complete": run_error is None,
                                 "steps_requested": int(args.steps),
                                 "steps_written": steps_written,
+                                "latency_us_summary": _latency_summary(latencies_us),
                                 "error": run_error,
                             }
                         )
