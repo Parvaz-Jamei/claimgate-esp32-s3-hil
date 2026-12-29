@@ -1,0 +1,60 @@
+{
+  "title": "claimgate-esp32-s3-hil: Dual-Board ESP32-S3 HIL Benchmark (Stage 1-3b, MCPWM & ADS1115)",
+  "upload_type": "software",
+  "version": "0.2.0",
+  "publication_date": "2026-12-29",
+  "access_right": "open",
+  "license": "mit",
+  "creators": [
+    {
+      "name": "Jamei, Parvaz",
+      "orcid": "0009-0002-9980-270X"
+    }
+  ],
+  "description": "<p><strong>Scope Disclaimer:</strong> Engineering methodology research only -- NOT clinical validation, FDA/CE clearance, IEC 62304/60601-1-10 compliance, or ASME V&amp;V 40 certification.</p><p>Companion hardware-in-the-loop (HIL) benchmark repository (release v7 / version 0.2.0) extending the archived v6 (0.1.0) bare-wire loopback study (10.5281/zenodo.25585554) with Stage 1 single-board PWM verification (44 raw files, 2,348 STEP records), Stage 2 dual-board RC + ADS1115 verification with software CHANGE-ISR capture (44 raw files, 2,770 STEP records), Stage 3 v1 dual-channel 80 MHz MCPWM capture (100.52 s raw JSON), and Stage 3b v2 chronological per-channel MCPWM capture with unclipped hardware-edge-anchored RC timing (104.68 s raw JSON, 504 steps plus 6 CRC-16 bad-frame probes).</p><p>All archived raw logs are immutable BENCH_EXECUTED outputs collected with zero Wi-Fi transport on homogeneous ESP32-S3-CAM N16R8 silicon (n = 1 DUT, n = 1 Guardian). Locked prospective protocols (STUDY_PLAN.md, STUDY_PLAN_v2.md, STUDY_PLAN_v2_addendum.md) remain unmodified.</p>",
+  "keywords": [
+    "claimgate",
+    "esp32-s3",
+    "hardware-in-the-loop",
+    "dual-board",
+    "mcpwm",
+    "ads1115",
+    "fault-injection",
+    "reproducibility",
+    "ro-crate",
+    "non-clinical"
+  ],
+  "related_identifiers": [
+    {
+      "scheme": "doi",
+      "identifier": "10.5281/zenodo.25585554",
+      "relation": "isNewVersionOf",
+      "resource_type": "software"
+    },
+    {
+      "scheme": "doi",
+      "identifier": "10.5281/zenodo.25433064",
+      "relation": "references",
+      "resource_type": "software"
+    },
+    {
+      "scheme": "url",
+      "identifier": "https://github.com/Parvaz-Jamei/codontrace-genesis/tree/66fe4585e96467639553e1819cceb35d64dedbdf",
+      "relation": "requires",
+      "resource_type": "software"
+    },
+    {
+      "scheme": "url",
+      "identifier": "https://github.com/Parvaz-Jamei/CodonTraceSwarm/tree/50f2d860f0e40da880b49d7bb7639e069d68b219",
+      "relation": "requires",
+      "resource_type": "software"
+    },
+    {
+      "scheme": "url",
+      "identifier": "https://github.com/Parvaz-Jamei/CodonTraceSwarm/tree/b1cd7dde492ac2a53a9c9bb42c33007b394e5551",
+      "relation": "requires",
+      "resource_type": "software"
+    }
+  ],
+  "notes": "Engineering methodology research only -- NOT clinical validation, FDA/CE clearance, IEC 62304/60601-1-10 compliance, or ASME V&V 40 certification. Version 0.2.0 (v7) Zenodo DOI is pending minting; 10.5281/zenodo.25585554 resolves strictly to the prior v6 (0.1.0) release. Licensing separation: claimgate-esp32-s3-hil and CodonTraceSwarm are MIT; codontrace-genesis (pinned commit 66fe4585e96467639553e1819cceb35d64dedbdf; earlier JOSS review archive DOI 10.5281/zenodo.25433064) is AGPL-3.0-or-later. Source HEAD prior to release metadata commit: 4095f9c6d616fbace1f9a30fbf8a0d3e98c6a5bd. Pinned CodonTraceSwarm commits: 0.14.0 (50f2d860f0e40da880b49d7bb7639e069d68b219) and 0.13.0 (b1cd7dde492ac2a53a9c9bb42c33007b394e5551). Locked protocol SHA-256 digests: STUDY_PLAN.md=66b769321127cf8753b3049a5d385a706dff79017a885651948045fe9202247a, STUDY_PLAN_v2.md=541457f170a683785a87f5b119a727c266fe9186a5862a7ed70b1487055a58e3, STUDY_PLAN_v2_addendum.md=d0cd1c27b7f6f6385eece1017dad405304e84ed9994b458bdfabe69efb3ed15f. Contact: Parvaz Jamei <parvaz.nic@gmail.com>."
+}

@@ -1,0 +1,178 @@
+{
+  "schema_profile": "zenodo-inveniordm-v7-staging",
+  "doi_status": "PENDING_MINTING",
+  "version": "0.2.0",
+  "new_version_of": "10.5281/zenodo.25585554",
+  "legacy_zenodo_json_ref": ".zenodo.json",
+  "base_head_commit": "4095f9c6d616fbace1f9a30fbf8a0d3e98c6a5bd",
+  "scope_disclaimer": "Engineering methodology research only -- NOT clinical validation, FDA/CE clearance, IEC 62304/60601-1-10 compliance, or ASME V&V 40 certification.",
+  "manifest_summary": {
+    "file_count": 184,
+    "total_bytes": 10449998,
+    "sha256sums_path": "release_v7/SHA256SUMS",
+    "rocrate_path": "release_v7/ro-crate-metadata.json"
+  },
+  "pinned_dependencies": {
+    "codontrace_genesis": {
+      "repository": "https://github.com/Parvaz-Jamei/codontrace-genesis",
+      "commit": "66fe4585e96467639553e1819cceb35d64dedbdf",
+      "version": "0.3.0b36",
+      "license": "AGPL-3.0-or-later",
+      "joss_archive_doi": "10.5281/zenodo.25433064"
+    },
+    "codontrace_swarm_014": {
+      "repository": "https://github.com/Parvaz-Jamei/CodonTraceSwarm",
+      "commit": "50f2d860f0e40da880b49d7bb7639e069d68b219",
+      "version": "0.14.0",
+      "license": "MIT"
+    },
+    "codontrace_swarm_013": {
+      "repository": "https://github.com/Parvaz-Jamei/CodonTraceSwarm",
+      "commit": "b1cd7dde492ac2a53a9c9bb42c33007b394e5551",
+      "version": "0.13.0",
+      "license": "MIT"
+    }
+  },
+  "locked_protocol_sha256": {
+    "STUDY_PLAN.md": "66b769321127cf8753b3049a5d385a706dff79017a885651948045fe9202247a",
+    "STUDY_PLAN_v2.md": "541457f170a683785a87f5b119a727c266fe9186a5862a7ed70b1487055a58e3",
+    "STUDY_PLAN_v2_addendum.md": "d0cd1c27b7f6f6385eece1017dad405304e84ed9994b458bdfabe69efb3ed15f"
+  },
+  "firmware_binary_sha256": {
+    "board1_dut_v1": "87f34060d08d8e838190b2a835be605c4b17e64cade00da94cb9407e14c4464b",
+    "board2_guardian_stage2_v1": "ec11abacebfb798823dd0de23bce9eede0802dd540d944d6c2e936d4c09eb911",
+    "board2_guardian_stage3_mcpwm_v1": "8897b04c4e8c0abe0a42bffad489bac3b47786fe8292d1ba59f009bb2f3b50b0",
+    "board2_guardian_stage3b_mcpwm_v2": "5c8488bcae5990fa7035dacab8b1e95c76e558705db5f64a8e453263287b6616"
+  },
+  "invenio_rdm_metadata": {
+    "access": {
+      "record": "public",
+      "files": "public"
+    },
+    "files": {
+      "enabled": true
+    },
+    "metadata": {
+      "resource_type": {
+        "id": "software"
+      },
+      "title": "claimgate-esp32-s3-hil: Dual-Board ESP32-S3 HIL Benchmark (Stage 1-3b, MCPWM & ADS1115)",
+      "publication_date": "2026-12-29",
+      "version": "0.2.0",
+      "creators": [
+        {
+          "person_or_org": {
+            "type": "personal",
+            "given_name": "Parvaz",
+            "family_name": "Jamei",
+            "name": "Jamei, Parvaz",
+            "identifiers": [
+              {
+                "scheme": "orcid",
+                "identifier": "0009-0002-9980-270X"
+              }
+            ]
+          }
+        }
+      ],
+      "description": "<p><strong>Scope Disclaimer:</strong> Engineering methodology research only -- NOT clinical validation, FDA/CE clearance, IEC 62304/60601-1-10 compliance, or ASME V&amp;V 40 certification.</p><p>Companion hardware-in-the-loop (HIL) benchmark repository (release v7 / version 0.2.0) extending the archived v6 (0.1.0) bare-wire loopback study (10.5281/zenodo.25585554) with Stage 1 single-board PWM verification (44 raw files, 2,348 STEP records), Stage 2 dual-board RC + ADS1115 verification with software CHANGE-ISR capture (44 raw files, 2,770 STEP records), Stage 3 v1 dual-channel 80 MHz MCPWM capture (100.52 s raw JSON), and Stage 3b v2 chronological per-channel MCPWM capture with unclipped hardware-edge-anchored RC timing (104.68 s raw JSON, 504 steps plus 6 CRC-16 bad-frame probes).</p><p>All archived raw logs are immutable BENCH_EXECUTED outputs collected with zero Wi-Fi transport on homogeneous ESP32-S3-CAM N16R8 silicon (n = 1 DUT, n = 1 Guardian). Locked prospective protocols (STUDY_PLAN.md, STUDY_PLAN_v2.md, STUDY_PLAN_v2_addendum.md) remain unmodified.</p>",
+      "rights": [
+        {
+          "id": "mit"
+        }
+      ],
+      "subjects": [
+        {
+          "subject": "claimgate"
+        },
+        {
+          "subject": "esp32-s3"
+        },
+        {
+          "subject": "hardware-in-the-loop"
+        },
+        {
+          "subject": "dual-board"
+        },
+        {
+          "subject": "mcpwm"
+        },
+        {
+          "subject": "ads1115"
+        },
+        {
+          "subject": "fault-injection"
+        },
+        {
+          "subject": "reproducibility"
+        },
+        {
+          "subject": "ro-crate"
+        },
+        {
+          "subject": "non-clinical"
+        }
+      ],
+      "related_identifiers": [
+        {
+          "identifier": "10.5281/zenodo.25585554",
+          "scheme": "doi",
+          "relation_type": {
+            "id": "isnewversionof"
+          },
+          "resource_type": {
+            "id": "software"
+          }
+        },
+        {
+          "identifier": "10.5281/zenodo.25433064",
+          "scheme": "doi",
+          "relation_type": {
+            "id": "references"
+          },
+          "resource_type": {
+            "id": "software"
+          }
+        },
+        {
+          "identifier": "https://github.com/Parvaz-Jamei/codontrace-genesis/tree/66fe4585e96467639553e1819cceb35d64dedbdf",
+          "scheme": "url",
+          "relation_type": {
+            "id": "requires"
+          },
+          "resource_type": {
+            "id": "software"
+          }
+        },
+        {
+          "identifier": "https://github.com/Parvaz-Jamei/CodonTraceSwarm/tree/50f2d860f0e40da880b49d7bb7639e069d68b219",
+          "scheme": "url",
+          "relation_type": {
+            "id": "requires"
+          },
+          "resource_type": {
+            "id": "software"
+          }
+        },
+        {
+          "identifier": "https://github.com/Parvaz-Jamei/CodonTraceSwarm/tree/b1cd7dde492ac2a53a9c9bb42c33007b394e5551",
+          "scheme": "url",
+          "relation_type": {
+            "id": "requires"
+          },
+          "resource_type": {
+            "id": "software"
+          }
+        }
+      ],
+      "additional_descriptions": [
+        {
+          "description": "Engineering methodology research only -- NOT clinical validation, FDA/CE clearance, IEC 62304/60601-1-10 compliance, or ASME V&V 40 certification. Version 0.2.0 (v7) Zenodo DOI is pending minting; 10.5281/zenodo.25585554 resolves strictly to the prior v6 (0.1.0) release. Licensing separation: claimgate-esp32-s3-hil and CodonTraceSwarm are MIT; codontrace-genesis (pinned commit 66fe4585e96467639553e1819cceb35d64dedbdf; earlier JOSS review archive DOI 10.5281/zenodo.25433064) is AGPL-3.0-or-later. Source HEAD prior to release metadata commit: 4095f9c6d616fbace1f9a30fbf8a0d3e98c6a5bd. Pinned CodonTraceSwarm commits: 0.14.0 (50f2d860f0e40da880b49d7bb7639e069d68b219) and 0.13.0 (b1cd7dde492ac2a53a9c9bb42c33007b394e5551). Locked protocol SHA-256 digests: STUDY_PLAN.md=66b769321127cf8753b3049a5d385a706dff79017a885651948045fe9202247a, STUDY_PLAN_v2.md=541457f170a683785a87f5b119a727c266fe9186a5862a7ed70b1487055a58e3, STUDY_PLAN_v2_addendum.md=d0cd1c27b7f6f6385eece1017dad405304e84ed9994b458bdfabe69efb3ed15f. Contact: Parvaz Jamei <parvaz.nic@gmail.com>.",
+          "type": {
+            "id": "notes"
+          }
+        }
+      ]
+    }
+  }
+}

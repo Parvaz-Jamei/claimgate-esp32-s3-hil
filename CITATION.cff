@@ -1,25 +1,92 @@
 cff-version: 1.2.0
-message: "If you use this companion study repository or its datasets, please cite it using the metadata below."
-title: "claimgate-esp32-s3-hil: Companion Bare-Wire PWM HIL Benchmark"
+message: "If you use this companion study repository or its datasets, please cite it using the metadata below. Note that the v7 (0.2.0) Zenodo DOI is pending minting; 10.5281/zenodo.25585554 resolves to the prior v6 (0.1.0) release listed under references."
+title: "claimgate-esp32-s3-hil: Dual-Board ESP32-S3 HIL Benchmark (Stage 1-3b, MCPWM & ADS1115)"
 type: software
 authors:
   - family-names: Jamei
     given-names: Parvaz
     email: parvaz.nic@gmail.com
-version: 0.1.0
-date-released: 2026-12-23
+    orcid: "https://orcid.org/0009-0002-9980-270X"
+version: "0.2.0"
+date-released: "2026-12-29"
 license: MIT
-doi: "10.5281/zenodo.25585554"
 repository-code: "https://github.com/Parvaz-Jamei/claimgate-esp32-s3-hil"
+url: "https://github.com/Parvaz-Jamei/claimgate-esp32-s3-hil"
 abstract: >-
-  Reproducibility code, ESP32-S3 Arduino firmware (bare jumper GPIO21 to GPIO1;
-  no internal DAC, no RC filter, no Wi-Fi), fault-injection suites, and
-  analysis scripts for a non-clinical ClaimGate hardware-in-the-loop benchmark
-  integrating codontrace-genesis and CodonTraceSwarm 0.13.0. Archived at https://doi.org/10.5281/zenodo.25585554.
+  Engineering methodology research only -- NOT clinical validation, FDA/CE
+  clearance, IEC 62304/60601-1-10 compliance, or ASME V&V 40 certification.
+  Reproducibility code, ESP32-S3 Arduino/PlatformIO firmware, immutable
+  BENCH_EXECUTED datasets, fault-injection suites, and analysis scripts for
+  the ClaimGate hardware-in-the-loop (HIL) benchmark through Stage 3b v2:
+  Stage 1 single-board PWM loopback (44 raw files, 2,348 STEP records),
+  Stage 2 dual-board RC + ADS1115 with software CHANGE-ISR capture (44 raw
+  files, 2,770 STEP records), Stage 3 v1 dual-channel 80 MHz MCPWM capture,
+  and Stage 3b v2 chronological per-channel MCPWM capture with unclipped
+  hardware-edge-anchored RC timing. The v7 (0.2.0) Zenodo version DOI is
+  pending minting; prior v6 (0.1.0) is archived at 10.5281/zenodo.25585554.
 keywords:
   - claimgate
   - esp32-s3
   - hardware-in-the-loop
+  - dual-board
+  - mcpwm
+  - ads1115
+  - fault-injection
   - reproducibility
   - ro-crate
   - non-clinical
+identifiers:
+  - type: url
+    value: "https://github.com/Parvaz-Jamei/claimgate-esp32-s3-hil"
+    description: "Canonical source repository (Source HEAD prior to release metadata commit: 4095f9c6d616fbace1f9a30fbf8a0d3e98c6a5bd)."
+references:
+  - type: software
+    title: "claimgate-esp32-s3-hil (v6 / 0.1.0 bare-wire baseline archive)"
+    authors:
+      - family-names: Jamei
+        given-names: Parvaz
+        email: parvaz.nic@gmail.com
+        orcid: "https://orcid.org/0009-0002-9980-270X"
+    version: "0.1.0"
+    date-released: "2026-12-23"
+    license: MIT
+    doi: "10.5281/zenodo.25585554"
+    repository-code: "https://github.com/Parvaz-Jamei/claimgate-esp32-s3-hil"
+    notes: "Superseded v6 (0.1.0) bare-wire baseline Zenodo archive snapshot; v7 (0.2.0) version DOI is pending minting."
+  - type: software
+    title: "CodonTrace Genesis"
+    authors:
+      - family-names: Jamei
+        given-names: Parvaz
+        orcid: "https://orcid.org/0009-0002-9980-270X"
+    version: "0.3.0b36"
+    license: "AGPL-3.0-or-later"
+    commit: "66fe4585e96467639553e1819cceb35d64dedbdf"
+    repository-code: "https://github.com/Parvaz-Jamei/codontrace-genesis"
+    identifiers:
+      - type: doi
+        value: "10.5281/zenodo.25433064"
+        description: "JOSS review archive snapshot of codontrace-genesis (earlier than pinned commit 66fe4585e96467639553e1819cceb35d64dedbdf)."
+    notes: "Runtime/analysis dependency pinned at commit 66fe4585e96467639553e1819cceb35d64dedbdf in pyproject.toml and CI; licensed under AGPL-3.0-or-later (distinct from this MIT study repository)."
+  - type: software
+    title: "CodonTraceSwarm"
+    authors:
+      - family-names: Jamei
+        given-names: Parvaz
+        orcid: "https://orcid.org/0009-0002-9980-270X"
+    version: "0.14.0"
+    license: "MIT"
+    commit: "50f2d860f0e40da880b49d7bb7639e069d68b219"
+    repository-code: "https://github.com/Parvaz-Jamei/CodonTraceSwarm"
+    notes: "Guardian Board 2 firmware dependency (Stage 2, Stage 3 v1, Stage 3b v2)."
+  - type: software
+    title: "CodonTraceSwarm"
+    authors:
+      - family-names: Jamei
+        given-names: Parvaz
+        orcid: "https://orcid.org/0009-0002-9980-270X"
+    version: "0.13.0"
+    license: "MIT"
+    commit: "b1cd7dde492ac2a53a9c9bb42c33007b394e5551"
+    repository-code: "https://github.com/Parvaz-Jamei/CodonTraceSwarm"
+    notes: "Controller Board 1 (frozen) and Stage 1 single-board firmware dependency."

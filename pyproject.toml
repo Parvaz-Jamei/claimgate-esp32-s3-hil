@@ -7,8 +7,8 @@ where = ["src"]
 
 [project]
 name = "claimgate-esp32-s3-hil"
-version = "0.1.0"
-description = "Companion hardware-in-the-loop (HIL) validation study for ClaimGate on ESP32-S3 CAM (N16R8) bare-wire PWM loopback."
+version = "0.2.0"
+description = "Companion three-layer ESP32-S3 HIL verification study for ClaimGate (single-board digital baseline, dual-board RC+ADS1115 blind guardian, and dual-board 80 MHz MCPWM capture)."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
@@ -21,10 +21,10 @@ dependencies = [
 
 [project.optional-dependencies]
 codontrace = [
-  "codontrace @ git+https://github.com/Parvaz-Jamei/codontrace-genesis.git@a25ce9cd7b06d3933463077b2a994b71933e38a3",
+  "codontrace @ git+https://github.com/Parvaz-Jamei/codontrace-genesis.git@66fe4585e96467639553e1819cceb35d64dedbdf",
 ]
 serial = ["pyserial>=3.5,<4"]
-dev = ["pytest>=8.0"]
+dev = ["pytest>=8.0", "ruff>=0.6"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

@@ -40,12 +40,13 @@ jobs:
       - name: Lint modified v2 and v3 modules, scripts, and tests
         working-directory: hil
         run: |
-          ruff check --no-cache src/hil_study/dual_board_v2.py src/hil_study/fault_free_frontier.py scripts/analyze_stage2_dual_board.py scripts/run_stage2_dual_board_campaign.py scripts/run_stage3_mcpwm_campaign.py scripts/run_stage3b_mcpwm_campaign.py scripts/analyze_stage3_mcpwm.py tests/test_dual_board_v2.py
+          ruff check --no-cache src/hil_study/dual_board_v2.py src/hil_study/fault_free_frontier.py scripts/analyze_stage2_dual_board.py scripts/run_stage2_dual_board_campaign.py scripts/run_stage3_mcpwm_campaign.py scripts/run_stage3b_mcpwm_campaign.py scripts/analyze_stage3_mcpwm.py scripts/build_release_v7_manifest.py scripts/verify_release_manifest.py tests/test_dual_board_v2.py tests/test_release_docs_consistency.py
 
-      - name: Run unit tests (no live hardware)
+      - name: Run unit tests and release manifest check (no live hardware)
         working-directory: hil
         env:
           CODONTRACE_SRC: ${{ github.workspace }}/genesis/src
           PYTHONPATH: ${{ github.workspace }}/genesis/src:${{ github.workspace }}/hil/src
         run: |
-          pytest -q tests/test_dual_board_v2.py tests/test_protocol_v2.py tests/test_lineframe_interop.py tests/test_fault_free_frontier.py
+          pytest -q tests/test_dual_board_v2.py tests/test_protocol_v2.py tests/test_lineframe_interop.py tests/test_fault_free_frontier.py tests/test_release_docs_consistency.py
+          python scripts/verify_release_manifest.py

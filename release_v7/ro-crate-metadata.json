@@ -1,0 +1,3207 @@
+{
+  "@context": [
+    "https://w3id.org/ro/crate/1.1/context",
+    {
+      "sha256": "https://schema.org/sha256"
+    }
+  ],
+  "@graph": [
+    {
+      "@id": "ro-crate-metadata.json",
+      "@type": "CreativeWork",
+      "about": {
+        "@id": "./"
+      },
+      "conformsTo": {
+        "@id": "https://w3id.org/ro/crate/1.1"
+      }
+    },
+    {
+      "@id": "./",
+      "@type": "Dataset",
+      "name": "claimgate-esp32-s3-hil v7 (0.2.0) release metadata crate",
+      "description": "Engineering methodology research only -- NOT clinical validation, FDA/CE clearance, IEC 62304/60601-1-10 compliance, or ASME V&V 40 certification. Companion HIL benchmark covering Stage 1 single-board PWM loopback (44 raw files, 2,348 STEP records), Stage 2 dual-board RC + ADS1115 with software CHANGE-ISR capture (44 raw files, 2,770 STEP records), Stage 3 v1 dual-channel 80 MHz MCPWM capture (100.52 s raw JSON), and Stage 3b v2 chronological per-channel MCPWM capture with unclipped hardware-edge-anchored RC timing (104.68 s raw JSON, 504 steps plus 6 CRC-16 bad-frame probes). Version 0.2.0 Zenodo DOI is pending minting.",
+      "version": "0.2.0",
+      "datePublished": "2026-12-29",
+      "license": {
+        "@id": "https://opensource.org/licenses/MIT"
+      },
+      "author": {
+        "@id": "https://orcid.org/0009-0002-9980-270X"
+      },
+      "keywords": [
+        "claimgate",
+        "esp32-s3",
+        "hardware-in-the-loop",
+        "dual-board",
+        "mcpwm",
+        "ads1115",
+        "fault-injection",
+        "reproducibility",
+        "ro-crate",
+        "non-clinical"
+      ],
+      "isBasedOn": {
+        "@id": "https://doi.org/10.5281/zenodo.25585554"
+      },
+      "mentions": [
+        {
+          "@id": "https://github.com/Parvaz-Jamei/claimgate-esp32-s3-hil#v0.2.0"
+        },
+        {
+          "@id": "https://github.com/Parvaz-Jamei/codontrace-genesis/tree/66fe4585e96467639553e1819cceb35d64dedbdf"
+        },
+        {
+          "@id": "https://doi.org/10.5281/zenodo.25433064"
+        },
+        {
+          "@id": "https://github.com/Parvaz-Jamei/CodonTraceSwarm/tree/50f2d860f0e40da880b49d7bb7639e069d68b219"
+        },
+        {
+          "@id": "https://github.com/Parvaz-Jamei/CodonTraceSwarm/tree/b1cd7dde492ac2a53a9c9bb42c33007b394e5551"
+        },
+        {
+          "@id": "#action-stage1-single-board-pwm"
+        },
+        {
+          "@id": "#action-stage2-dual-board-change-isr"
+        },
+        {
+          "@id": "#action-stage3-dual-board-mcpwm-v1"
+        },
+        {
+          "@id": "#action-stage3b-dual-board-mcpwm-v2"
+        }
+      ],
+      "hasPart": [
+        {
+          "@id": "data/raw_v2/"
+        },
+        {
+          "@id": "data/raw_v3/"
+        },
+        {
+          "@id": ".github/workflows/ci.yml"
+        },
+        {
+          "@id": ".zenodo.json"
+        },
+        {
+          "@id": "CHANGELOG.md"
+        },
+        {
+          "@id": "CITATION.cff"
+        },
+        {
+          "@id": "CONTRIBUTING.md"
+        },
+        {
+          "@id": "LICENSE"
+        },
+        {
+          "@id": "README.md"
+        },
+        {
+          "@id": "REPRODUCING.md"
+        },
+        {
+          "@id": "STUDY_PLAN.md"
+        },
+        {
+          "@id": "STUDY_PLAN_v2.md"
+        },
+        {
+          "@id": "STUDY_PLAN_v2_addendum.md"
+        },
+        {
+          "@id": "STUDY_PLAN_v2_errata.md"
+        },
+        {
+          "@id": "VERSIONS.md"
+        },
+        {
+          "@id": "analysis_v2/SINGLE_BOARD_V2_BENCH_REPORT.md"
+        },
+        {
+          "@id": "analysis_v2/SINGLE_BOARD_V2_R2_BENCH_REPORT.md"
+        },
+        {
+          "@id": "analysis_v2/SINGLE_BOARD_V2_R3_BENCH_REPORT.md"
+        },
+        {
+          "@id": "analysis_v2/STAGE2_DUAL_BOARD_BENCH_REPORT.md"
+        },
+        {
+          "@id": "analysis_v2/single_board_pwm_r2_summary.json"
+        },
+        {
+          "@id": "analysis_v2/single_board_pwm_r3_summary.json"
+        },
+        {
+          "@id": "analysis_v2/single_board_pwm_summary.json"
+        },
+        {
+          "@id": "analysis_v2/stage2_dual_board_summary.json"
+        },
+        {
+          "@id": "analysis_v3/STAGE3_MCPWM_BENCH_REPORT.md"
+        },
+        {
+          "@id": "analysis_v3/stage3_mcpwm_summary.json"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_blind50_rep01_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_blind50_rep02_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_blind50_rep03_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_blind50_rep04_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_blind50_rep05_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_blind50_rep06_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_blind50_rep07_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_blind50_rep08_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_blind50_rep09_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_blind50_rep10_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_clean40_nosync.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_clean40_sync_analog.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_clean40_sync_digital.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_metrology_cliff_and_diagnostics.json"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind100_rep01_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind100_rep02_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind100_rep03_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind100_rep04_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind100_rep05_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind100_rep06_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind100_rep07_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind100_rep08_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind100_rep09_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind100_rep10_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep01_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep02_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep03_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep04_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep05_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep06_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep07_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep08_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep09_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep10_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep11_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep12_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep13_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep14_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep15_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep16_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep17_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep18_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep19_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep20_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm/s1_clean_baseline_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm/s1_diagnostics_latch_sweep_probe_crc.json"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm/s1_expanded_stationary_cliff_repeats.json"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm/s1_rep01_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm/s1_rep02_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm/s1_rep03_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm/s1_rep04_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm/s1_rep05_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm/s1_rep06_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm/s1_rep07_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm/s1_rep08_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm/s1_rep09_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm/s1_rep10_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r2/s1_r2_metastability_and_multiduty.json"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r2/s1_r2_rep01_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r2/s1_r2_rep02_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r2/s1_r2_rep03_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r2/s1_r2_rep04_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r2/s1_r2_rep05_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r2/s1_r2_rep06_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r2/s1_r2_rep07_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r2/s1_r2_rep08_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r2/s1_r2_rep09_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r2/s1_r2_rep10_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep01_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep02_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep03_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep04_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep05_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep06_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep07_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep08_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep09_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep10_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep11_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep12_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep13_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep14_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep15_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep16_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep17_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep18_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep19_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep20_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v3/dual_board_mcpwm_ads1115/stage3_mcpwm_silicon.json"
+        },
+        {
+          "@id": "data/raw_v3/dual_board_mcpwm_ads1115/stage3b_mcpwm_silicon.json"
+        },
+        {
+          "@id": "docs/ARCHITECTURE.md"
+        },
+        {
+          "@id": "docs/DOI_AND_PROVENANCE.md"
+        },
+        {
+          "@id": "docs/HARDWARE_SETUP.md"
+        },
+        {
+          "@id": "firmware/esp32s3_hil/esp32s3_hil.ino"
+        },
+        {
+          "@id": "firmware/esp32s3_hil/platformio.ini"
+        },
+        {
+          "@id": "firmware/esp32s3_hil_v2/esp32s3_hil_v2.ino"
+        },
+        {
+          "@id": "firmware/esp32s3_hil_v2/platformio.ini"
+        },
+        {
+          "@id": "firmware/esp32s3_hil_v2_dual_board1/esp32s3_hil_v2_dual_board1.ino"
+        },
+        {
+          "@id": "firmware/esp32s3_hil_v2_dual_board1/platformio.ini"
+        },
+        {
+          "@id": "firmware/esp32s3_hil_v2_dual_board2/esp32s3_hil_v2_dual_board2.ino"
+        },
+        {
+          "@id": "firmware/esp32s3_hil_v2_dual_board2/platformio.ini"
+        },
+        {
+          "@id": "firmware/esp32s3_hil_v3_dual_board2_mcpwm/esp32s3_hil_v3_dual_board2_mcpwm.ino"
+        },
+        {
+          "@id": "firmware/esp32s3_hil_v3_dual_board2_mcpwm/platformio.ini"
+        },
+        {
+          "@id": "firmware/swarm_s3_bench/platformio.ini"
+        },
+        {
+          "@id": "firmware/swarm_s3_bench/swarm_s3_bench.ino"
+        },
+        {
+          "@id": "pyproject.toml"
+        },
+        {
+          "@id": "scripts/analyze_single_board_v2.py"
+        },
+        {
+          "@id": "scripts/analyze_single_board_v2_r2.py"
+        },
+        {
+          "@id": "scripts/analyze_single_board_v2_r3.py"
+        },
+        {
+          "@id": "scripts/analyze_stage2_dual_board.py"
+        },
+        {
+          "@id": "scripts/analyze_stage3_mcpwm.py"
+        },
+        {
+          "@id": "scripts/build_release_v7_manifest.py"
+        },
+        {
+          "@id": "scripts/run_stage2_dual_board_campaign.py"
+        },
+        {
+          "@id": "scripts/run_stage3_mcpwm_campaign.py"
+        },
+        {
+          "@id": "scripts/run_stage3b_mcpwm_campaign.py"
+        },
+        {
+          "@id": "scripts/verify_release_manifest.py"
+        },
+        {
+          "@id": "src/hil_study/__init__.py"
+        },
+        {
+          "@id": "src/hil_study/_platform.py"
+        },
+        {
+          "@id": "src/hil_study/advanced_analyses.py"
+        },
+        {
+          "@id": "src/hil_study/apply_zenodo_doi.py"
+        },
+        {
+          "@id": "src/hil_study/bergman.py"
+        },
+        {
+          "@id": "src/hil_study/bergman_sc.py"
+        },
+        {
+          "@id": "src/hil_study/build_bundle.py"
+        },
+        {
+          "@id": "src/hil_study/build_bundle_v2.py"
+        },
+        {
+          "@id": "src/hil_study/cgm_model.py"
+        },
+        {
+          "@id": "src/hil_study/compare_runs.py"
+        },
+        {
+          "@id": "src/hil_study/dual_board_v2.py"
+        },
+        {
+          "@id": "src/hil_study/equilibrium_run.py"
+        },
+        {
+          "@id": "src/hil_study/exploratory_runs.py"
+        },
+        {
+          "@id": "src/hil_study/fault_free_frontier.py"
+        },
+        {
+          "@id": "src/hil_study/fault_suite.py"
+        },
+        {
+          "@id": "src/hil_study/heldout_faults.py"
+        },
+        {
+          "@id": "src/hil_study/hovorka.py"
+        },
+        {
+          "@id": "src/hil_study/journal.py"
+        },
+        {
+          "@id": "src/hil_study/line_frame.py"
+        },
+        {
+          "@id": "src/hil_study/make_fig3_midday30.py"
+        },
+        {
+          "@id": "src/hil_study/make_figures.py"
+        },
+        {
+          "@id": "src/hil_study/make_figures_v4.py"
+        },
+        {
+          "@id": "src/hil_study/package_zenodo.py"
+        },
+        {
+          "@id": "src/hil_study/package_zenodo_v6.py"
+        },
+        {
+          "@id": "src/hil_study/protocol.py"
+        },
+        {
+          "@id": "src/hil_study/protocol_v2.py"
+        },
+        {
+          "@id": "src/hil_study/run_power_check.py"
+        },
+        {
+          "@id": "src/hil_study/runner.py"
+        },
+        {
+          "@id": "src/hil_study/single_board_v2.py"
+        },
+        {
+          "@id": "src/hil_study/subtle_faults.py"
+        },
+        {
+          "@id": "src/hil_study/transport_interface.py"
+        },
+        {
+          "@id": "src/hil_study/v5_unified_eq.py"
+        },
+        {
+          "@id": "tests/conftest.py"
+        },
+        {
+          "@id": "tests/test_bergman_and_pd.py"
+        },
+        {
+          "@id": "tests/test_bundle_v2_consistency.py"
+        },
+        {
+          "@id": "tests/test_cgm_model.py"
+        },
+        {
+          "@id": "tests/test_dual_board_v2.py"
+        },
+        {
+          "@id": "tests/test_fault_free_frontier.py"
+        },
+        {
+          "@id": "tests/test_hovorka_eq.py"
+        },
+        {
+          "@id": "tests/test_lineframe_interop.py"
+        },
+        {
+          "@id": "tests/test_pipeline_and_faults.py"
+        },
+        {
+          "@id": "tests/test_protocol_v2.py"
+        },
+        {
+          "@id": "tests/test_release_docs_consistency.py"
+        },
+        {
+          "@id": "tests/test_single_board_v2.py"
+        },
+        {
+          "@id": "tests/test_subtle_faults.py"
+        }
+      ],
+      "additionalProperty": [
+        {
+          "@type": "PropertyValue",
+          "name": "doi_status",
+          "value": "PENDING_MINTING"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "prior_version_doi",
+          "value": "10.5281/zenodo.25585554"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "base_head_commit",
+          "value": "4095f9c6d616fbace1f9a30fbf8a0d3e98c6a5bd"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "codontrace_genesis_commit",
+          "value": "66fe4585e96467639553e1819cceb35d64dedbdf"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "codontrace_genesis_license",
+          "value": "AGPL-3.0-or-later"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "codontrace_genesis_joss_doi",
+          "value": "10.5281/zenodo.25433064"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "codontrace_swarm_014_commit",
+          "value": "50f2d860f0e40da880b49d7bb7639e069d68b219"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "codontrace_swarm_013_commit",
+          "value": "b1cd7dde492ac2a53a9c9bb42c33007b394e5551"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "study_plan_v1_sha256",
+          "value": "66b769321127cf8753b3049a5d385a706dff79017a885651948045fe9202247a"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "study_plan_v2_sha256",
+          "value": "541457f170a683785a87f5b119a727c266fe9186a5862a7ed70b1487055a58e3"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "study_plan_v2_addendum_sha256",
+          "value": "d0cd1c27b7f6f6385eece1017dad405304e84ed9994b458bdfabe69efb3ed15f"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "scope_disclaimer",
+          "value": "Engineering methodology research only -- NOT clinical validation, FDA/CE clearance, IEC 62304/60601-1-10 compliance, or ASME V&V 40 certification."
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "regulatory_status",
+          "value": "NOT_CLINICAL_NOT_CERTIFIED"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "license_separation_note",
+          "value": "Study repository and CodonTraceSwarm are MIT; codontrace-genesis dependency is AGPL-3.0-or-later."
+        }
+      ]
+    },
+    {
+      "@id": "https://w3id.org/ro/crate/1.1",
+      "@type": "CreativeWork",
+      "name": "RO-Crate Metadata Specification 1.1",
+      "url": "https://w3id.org/ro/crate/1.1"
+    },
+    {
+      "@id": "https://opensource.org/licenses/MIT",
+      "@type": "CreativeWork",
+      "name": "MIT License",
+      "identifier": "MIT",
+      "url": "https://opensource.org/licenses/MIT"
+    },
+    {
+      "@id": "https://www.gnu.org/licenses/agpl-3.0.html",
+      "@type": "CreativeWork",
+      "name": "GNU Affero General Public License v3.0 or later",
+      "identifier": "AGPL-3.0-or-later",
+      "url": "https://www.gnu.org/licenses/agpl-3.0.html"
+    },
+    {
+      "@id": "https://orcid.org/0009-0002-9980-270X",
+      "@type": "Person",
+      "name": "Parvaz Jamei",
+      "givenName": "Parvaz",
+      "familyName": "Jamei",
+      "email": "parvaz.nic@gmail.com",
+      "identifier": "https://orcid.org/0009-0002-9980-270X"
+    },
+    {
+      "@id": "https://doi.org/10.5281/zenodo.25585554",
+      "@type": "SoftwareSourceCode",
+      "name": "claimgate-esp32-s3-hil v6 (0.1.0)",
+      "version": "0.1.0",
+      "identifier": "https://doi.org/10.5281/zenodo.25585554",
+      "url": "https://doi.org/10.5281/zenodo.25585554",
+      "codeRepository": "https://github.com/Parvaz-Jamei/claimgate-esp32-s3-hil",
+      "license": {
+        "@id": "https://opensource.org/licenses/MIT"
+      },
+      "author": {
+        "@id": "https://orcid.org/0009-0002-9980-270X"
+      },
+      "description": "Prior archived v6 (0.1.0) Zenodo snapshot."
+    },
+    {
+      "@id": "https://github.com/Parvaz-Jamei/claimgate-esp32-s3-hil#v0.2.0",
+      "@type": "SoftwareSourceCode",
+      "name": "claimgate-esp32-s3-hil",
+      "version": "0.2.0",
+      "codeRepository": "https://github.com/Parvaz-Jamei/claimgate-esp32-s3-hil",
+      "programmingLanguage": [
+        "Python",
+        "C++"
+      ],
+      "license": {
+        "@id": "https://opensource.org/licenses/MIT"
+      },
+      "author": {
+        "@id": "https://orcid.org/0009-0002-9980-270X"
+      },
+      "description": "Companion ESP32-S3 HIL benchmark repository at Source HEAD 4095f9c6d616fbace1f9a30fbf8a0d3e98c6a5bd prior to release metadata commit.",
+      "additionalProperty": [
+        {
+          "@type": "PropertyValue",
+          "name": "base_head_commit",
+          "value": "4095f9c6d616fbace1f9a30fbf8a0d3e98c6a5bd"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "doi_status",
+          "value": "PENDING_MINTING"
+        }
+      ]
+    },
+    {
+      "@id": "https://github.com/Parvaz-Jamei/codontrace-genesis/tree/66fe4585e96467639553e1819cceb35d64dedbdf",
+      "@type": "SoftwareSourceCode",
+      "name": "codontrace-genesis",
+      "version": "0.3.0b36",
+      "codeRepository": "https://github.com/Parvaz-Jamei/codontrace-genesis",
+      "url": "https://github.com/Parvaz-Jamei/codontrace-genesis/tree/66fe4585e96467639553e1819cceb35d64dedbdf",
+      "programmingLanguage": "Python",
+      "license": {
+        "@id": "https://www.gnu.org/licenses/agpl-3.0.html"
+      },
+      "author": {
+        "@id": "https://orcid.org/0009-0002-9980-270X"
+      },
+      "description": "Pinned analysis and ClaimGate dependency at commit 66fe4585e96467639553e1819cceb35d64dedbdf.",
+      "additionalProperty": [
+        {
+          "@type": "PropertyValue",
+          "name": "git_commit",
+          "value": "66fe4585e96467639553e1819cceb35d64dedbdf"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "spdx_license",
+          "value": "AGPL-3.0-or-later"
+        }
+      ]
+    },
+    {
+      "@id": "https://doi.org/10.5281/zenodo.25433064",
+      "@type": "SoftwareSourceCode",
+      "name": "codontrace-genesis JOSS review archive",
+      "identifier": "https://doi.org/10.5281/zenodo.25433064",
+      "url": "https://doi.org/10.5281/zenodo.25433064",
+      "codeRepository": "https://github.com/Parvaz-Jamei/codontrace-genesis",
+      "license": {
+        "@id": "https://www.gnu.org/licenses/agpl-3.0.html"
+      },
+      "author": {
+        "@id": "https://orcid.org/0009-0002-9980-270X"
+      },
+      "description": "Earlier JOSS review archive DOI; study CI pins newer commit 66fe4585e96467639553e1819cceb35d64dedbdf."
+    },
+    {
+      "@id": "https://github.com/Parvaz-Jamei/CodonTraceSwarm/tree/50f2d860f0e40da880b49d7bb7639e069d68b219",
+      "@type": "SoftwareSourceCode",
+      "name": "CodonTraceSwarm 0.14.0",
+      "version": "0.14.0",
+      "codeRepository": "https://github.com/Parvaz-Jamei/CodonTraceSwarm",
+      "url": "https://github.com/Parvaz-Jamei/CodonTraceSwarm/tree/50f2d860f0e40da880b49d7bb7639e069d68b219",
+      "programmingLanguage": "C++",
+      "license": {
+        "@id": "https://opensource.org/licenses/MIT"
+      },
+      "author": {
+        "@id": "https://orcid.org/0009-0002-9980-270X"
+      },
+      "description": "Guardian Board 2 firmware dependency (Stage 2, Stage 3 v1, Stage 3b v2).",
+      "additionalProperty": [
+        {
+          "@type": "PropertyValue",
+          "name": "git_commit",
+          "value": "50f2d860f0e40da880b49d7bb7639e069d68b219"
+        }
+      ]
+    },
+    {
+      "@id": "https://github.com/Parvaz-Jamei/CodonTraceSwarm/tree/b1cd7dde492ac2a53a9c9bb42c33007b394e5551",
+      "@type": "SoftwareSourceCode",
+      "name": "CodonTraceSwarm 0.13.0",
+      "version": "0.13.0",
+      "codeRepository": "https://github.com/Parvaz-Jamei/CodonTraceSwarm",
+      "url": "https://github.com/Parvaz-Jamei/CodonTraceSwarm/tree/b1cd7dde492ac2a53a9c9bb42c33007b394e5551",
+      "programmingLanguage": "C++",
+      "license": {
+        "@id": "https://opensource.org/licenses/MIT"
+      },
+      "author": {
+        "@id": "https://orcid.org/0009-0002-9980-270X"
+      },
+      "description": "Controller Board 1 (frozen) and Stage 1 single-board firmware dependency.",
+      "additionalProperty": [
+        {
+          "@type": "PropertyValue",
+          "name": "git_commit",
+          "value": "b1cd7dde492ac2a53a9c9bb42c33007b394e5551"
+        }
+      ]
+    },
+    {
+      "@id": "#firmware-board1-hil-dual-b1-v1",
+      "@type": "SoftwareApplication",
+      "name": "Board 1 frozen DUT firmware binary (hil_dual_b1_v1)",
+      "version": "hil_dual_b1_v1",
+      "applicationCategory": "EmbeddedFirmware",
+      "license": {
+        "@id": "https://opensource.org/licenses/MIT"
+      },
+      "author": {
+        "@id": "https://orcid.org/0009-0002-9980-270X"
+      },
+      "sha256": "87f34060d08d8e838190b2a835be605c4b17e64cade00da94cb9407e14c4464b",
+      "isBasedOn": {
+        "@id": "https://github.com/Parvaz-Jamei/CodonTraceSwarm/tree/b1cd7dde492ac2a53a9c9bb42c33007b394e5551"
+      },
+      "additionalProperty": [
+        {
+          "@type": "PropertyValue",
+          "name": "source_path",
+          "value": "firmware/esp32s3_hil_v2_dual_board1/esp32s3_hil_v2_dual_board1.ino"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "board_mac",
+          "value": "fc:01:2c:d2:08:44"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "firmware_binary_sha256",
+          "value": "87f34060d08d8e838190b2a835be605c4b17e64cade00da94cb9407e14c4464b"
+        }
+      ]
+    },
+    {
+      "@id": "#firmware-board2-hil-dual-b2-v1",
+      "@type": "SoftwareApplication",
+      "name": "Board 2 Stage 2 Guardian firmware binary (hil_dual_b2_v1, CHANGE-ISR)",
+      "version": "hil_dual_b2_v1",
+      "applicationCategory": "EmbeddedFirmware",
+      "license": {
+        "@id": "https://opensource.org/licenses/MIT"
+      },
+      "author": {
+        "@id": "https://orcid.org/0009-0002-9980-270X"
+      },
+      "sha256": "ec11abacebfb798823dd0de23bce9eede0802dd540d944d6c2e936d4c09eb911",
+      "isBasedOn": {
+        "@id": "https://github.com/Parvaz-Jamei/CodonTraceSwarm/tree/50f2d860f0e40da880b49d7bb7639e069d68b219"
+      },
+      "additionalProperty": [
+        {
+          "@type": "PropertyValue",
+          "name": "source_path",
+          "value": "firmware/esp32s3_hil_v2_dual_board2/esp32s3_hil_v2_dual_board2.ino"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "board_mac",
+          "value": "fc:01:2c:d2:2d:98"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "firmware_binary_sha256",
+          "value": "ec11abacebfb798823dd0de23bce9eede0802dd540d944d6c2e936d4c09eb911"
+        }
+      ]
+    },
+    {
+      "@id": "#firmware-board2-hil-dual-b2-mcpwm-v1",
+      "@type": "SoftwareApplication",
+      "name": "Board 2 Stage 3 v1 Guardian firmware binary (hil_dual_b2_mcpwm_v1)",
+      "version": "hil_dual_b2_mcpwm_v1",
+      "applicationCategory": "EmbeddedFirmware",
+      "license": {
+        "@id": "https://opensource.org/licenses/MIT"
+      },
+      "author": {
+        "@id": "https://orcid.org/0009-0002-9980-270X"
+      },
+      "sha256": "8897b04c4e8c0abe0a42bffad489bac3b47786fe8292d1ba59f009bb2f3b50b0",
+      "isBasedOn": {
+        "@id": "https://github.com/Parvaz-Jamei/CodonTraceSwarm/tree/50f2d860f0e40da880b49d7bb7639e069d68b219"
+      },
+      "additionalProperty": [
+        {
+          "@type": "PropertyValue",
+          "name": "source_path",
+          "value": "firmware/esp32s3_hil_v3_dual_board2_mcpwm/esp32s3_hil_v3_dual_board2_mcpwm.ino"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "board_mac",
+          "value": "fc:01:2c:d2:2d:98"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "firmware_binary_sha256",
+          "value": "8897b04c4e8c0abe0a42bffad489bac3b47786fe8292d1ba59f009bb2f3b50b0"
+        }
+      ]
+    },
+    {
+      "@id": "#firmware-board2-hil-dual-b2-mcpwm-v2",
+      "@type": "SoftwareApplication",
+      "name": "Board 2 Stage 3b v2 Guardian firmware binary (hil_dual_b2_mcpwm_v2)",
+      "version": "hil_dual_b2_mcpwm_v2",
+      "applicationCategory": "EmbeddedFirmware",
+      "license": {
+        "@id": "https://opensource.org/licenses/MIT"
+      },
+      "author": {
+        "@id": "https://orcid.org/0009-0002-9980-270X"
+      },
+      "sha256": "5c8488bcae5990fa7035dacab8b1e95c76e558705db5f64a8e453263287b6616",
+      "isBasedOn": {
+        "@id": "https://github.com/Parvaz-Jamei/CodonTraceSwarm/tree/50f2d860f0e40da880b49d7bb7639e069d68b219"
+      },
+      "additionalProperty": [
+        {
+          "@type": "PropertyValue",
+          "name": "source_path",
+          "value": "firmware/esp32s3_hil_v3_dual_board2_mcpwm/esp32s3_hil_v3_dual_board2_mcpwm.ino"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "board_mac",
+          "value": "fc:01:2c:d2:2d:98"
+        },
+        {
+          "@type": "PropertyValue",
+          "name": "firmware_binary_sha256",
+          "value": "5c8488bcae5990fa7035dacab8b1e95c76e558705db5f64a8e453263287b6616"
+        }
+      ]
+    },
+    {
+      "@id": "data/raw_v2/",
+      "@type": "Dataset",
+      "name": "Raw v2 HIL datasets (Stage 1 single-board R1-R3 and Stage 2 dual-board)",
+      "description": "Immutable BENCH_EXECUTED JSONL and JSON captures for Stage 1 (44 files, 2,348 STEP records) and Stage 2 (44 files, 2,770 STEP records).",
+      "hasPart": [
+        {
+          "@id": "data/raw_v2/single_board_pwm/"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r2/"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r3/"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/"
+        }
+      ]
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm/",
+      "@type": "Dataset",
+      "name": "Stage 1 Round 1 single_board_pwm",
+      "description": "13 immutable raw files (992 STEP records) on ESP32-S3 MAC fc:01:2c:d2:2d:98.",
+      "hasPart": [
+        {
+          "@id": "data/raw_v2/single_board_pwm/s1_clean_baseline_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm/s1_diagnostics_latch_sweep_probe_crc.json"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm/s1_expanded_stationary_cliff_repeats.json"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm/s1_rep01_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm/s1_rep02_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm/s1_rep03_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm/s1_rep04_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm/s1_rep05_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm/s1_rep06_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm/s1_rep07_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm/s1_rep08_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm/s1_rep09_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm/s1_rep10_rts_40steps.jsonl"
+        }
+      ]
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm_r2/",
+      "@type": "Dataset",
+      "name": "Stage 1 Round 2 single_board_pwm_r2",
+      "description": "11 immutable raw files (556 STEP records) on ESP32-S3 MAC fc:01:2c:d2:2d:98.",
+      "hasPart": [
+        {
+          "@id": "data/raw_v2/single_board_pwm_r2/s1_r2_metastability_and_multiduty.json"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r2/s1_r2_rep01_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r2/s1_r2_rep02_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r2/s1_r2_rep03_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r2/s1_r2_rep04_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r2/s1_r2_rep05_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r2/s1_r2_rep06_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r2/s1_r2_rep07_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r2/s1_r2_rep08_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r2/s1_r2_rep09_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r2/s1_r2_rep10_rts_40steps.jsonl"
+        }
+      ]
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm_r3/",
+      "@type": "Dataset",
+      "name": "Stage 1 Round 3 single_board_pwm_r3",
+      "description": "20 immutable post-extraction RTS sessions (800 STEP records) on ESP32-S3 MAC fc:01:2c:d2:2d:98.",
+      "hasPart": [
+        {
+          "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep01_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep02_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep03_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep04_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep05_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep06_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep07_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep08_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep09_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep10_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep11_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep12_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep13_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep14_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep15_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep16_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep17_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep18_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep19_rts_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep20_rts_40steps.jsonl"
+        }
+      ]
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/",
+      "@type": "Dataset",
+      "name": "Stage 2 dual_board_pwm_rc_ads1115",
+      "description": "44 immutable raw files (2,770 STEP records) across DUT fc:01:2c:d2:08:44 and Guardian fc:01:2c:d2:2d:98.",
+      "hasPart": [
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_blind50_rep01_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_blind50_rep02_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_blind50_rep03_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_blind50_rep04_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_blind50_rep05_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_blind50_rep06_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_blind50_rep07_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_blind50_rep08_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_blind50_rep09_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_blind50_rep10_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_clean40_nosync.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_clean40_sync_analog.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_clean40_sync_digital.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_metrology_cliff_and_diagnostics.json"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind100_rep01_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind100_rep02_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind100_rep03_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind100_rep04_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind100_rep05_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind100_rep06_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind100_rep07_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind100_rep08_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind100_rep09_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind100_rep10_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep01_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep02_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep03_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep04_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep05_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep06_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep07_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep08_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep09_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep10_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep11_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep12_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep13_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep14_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep15_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep16_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep17_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep18_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep19_40steps.jsonl"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep20_40steps.jsonl"
+        }
+      ]
+    },
+    {
+      "@id": "data/raw_v3/",
+      "@type": "Dataset",
+      "name": "Raw v3 HIL datasets (Stage 3 v1 and Stage 3b v2 MCPWM)",
+      "description": "Immutable BENCH_EXECUTED JSON captures for dual-channel 80 MHz MCPWM capture upgrades.",
+      "hasPart": [
+        {
+          "@id": "data/raw_v3/dual_board_mcpwm_ads1115/"
+        }
+      ]
+    },
+    {
+      "@id": "data/raw_v3/dual_board_mcpwm_ads1115/",
+      "@type": "Dataset",
+      "name": "Stage 3 / 3b dual_board_mcpwm_ads1115",
+      "description": "stage3_mcpwm_silicon.json (v1, 100.52 s) and stage3b_mcpwm_silicon.json (v2, 104.68 s, 504 steps + 6 CRC-16 probes).",
+      "hasPart": [
+        {
+          "@id": "data/raw_v3/dual_board_mcpwm_ads1115/stage3_mcpwm_silicon.json"
+        },
+        {
+          "@id": "data/raw_v3/dual_board_mcpwm_ads1115/stage3b_mcpwm_silicon.json"
+        }
+      ]
+    },
+    {
+      "@id": "#action-stage1-single-board-pwm",
+      "@type": "CreateAction",
+      "name": "Stage 1: Single-board PWM loopback verification (Rounds 1-3)",
+      "description": "44 raw files (2,348 STEP records; 40 pooled interior d=102 sessions on 1 ESP32-S3 board) analyzed with codontrace-genesis.",
+      "agent": {
+        "@id": "https://orcid.org/0009-0002-9980-270X"
+      },
+      "instrument": [
+        {
+          "@id": "https://github.com/Parvaz-Jamei/CodonTraceSwarm/tree/b1cd7dde492ac2a53a9c9bb42c33007b394e5551"
+        },
+        {
+          "@id": "https://github.com/Parvaz-Jamei/codontrace-genesis/tree/66fe4585e96467639553e1819cceb35d64dedbdf"
+        },
+        {
+          "@id": "scripts/analyze_single_board_v2.py"
+        },
+        {
+          "@id": "scripts/analyze_single_board_v2_r2.py"
+        },
+        {
+          "@id": "scripts/analyze_single_board_v2_r3.py"
+        }
+      ],
+      "object": [
+        {
+          "@id": "STUDY_PLAN_v2.md"
+        },
+        {
+          "@id": "STUDY_PLAN_v2_addendum.md"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm/"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r2/"
+        },
+        {
+          "@id": "data/raw_v2/single_board_pwm_r3/"
+        }
+      ],
+      "result": [
+        {
+          "@id": "analysis_v2/single_board_pwm_summary.json"
+        },
+        {
+          "@id": "analysis_v2/single_board_pwm_r2_summary.json"
+        },
+        {
+          "@id": "analysis_v2/single_board_pwm_r3_summary.json"
+        },
+        {
+          "@id": "analysis_v2/SINGLE_BOARD_V2_BENCH_REPORT.md"
+        },
+        {
+          "@id": "analysis_v2/SINGLE_BOARD_V2_R2_BENCH_REPORT.md"
+        },
+        {
+          "@id": "analysis_v2/SINGLE_BOARD_V2_R3_BENCH_REPORT.md"
+        }
+      ]
+    },
+    {
+      "@id": "#action-stage2-dual-board-change-isr",
+      "@type": "CreateAction",
+      "name": "Stage 2: Dual-board RC + ADS1115 with software CHANGE-ISR capture",
+      "description": "44 raw files (2,770 STEP records, 43 JSONL sessions + diagnostics JSON) across frozen Board 1 DUT and Board 2 Guardian.",
+      "agent": {
+        "@id": "https://orcid.org/0009-0002-9980-270X"
+      },
+      "instrument": [
+        {
+          "@id": "#firmware-board1-hil-dual-b1-v1"
+        },
+        {
+          "@id": "#firmware-board2-hil-dual-b2-v1"
+        },
+        {
+          "@id": "https://github.com/Parvaz-Jamei/CodonTraceSwarm/tree/b1cd7dde492ac2a53a9c9bb42c33007b394e5551"
+        },
+        {
+          "@id": "https://github.com/Parvaz-Jamei/CodonTraceSwarm/tree/50f2d860f0e40da880b49d7bb7639e069d68b219"
+        },
+        {
+          "@id": "https://github.com/Parvaz-Jamei/codontrace-genesis/tree/66fe4585e96467639553e1819cceb35d64dedbdf"
+        },
+        {
+          "@id": "scripts/run_stage2_dual_board_campaign.py"
+        },
+        {
+          "@id": "scripts/analyze_stage2_dual_board.py"
+        }
+      ],
+      "object": [
+        {
+          "@id": "STUDY_PLAN_v2.md"
+        },
+        {
+          "@id": "STUDY_PLAN_v2_addendum.md"
+        },
+        {
+          "@id": "STUDY_PLAN_v2_errata.md"
+        },
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/"
+        }
+      ],
+      "result": [
+        {
+          "@id": "analysis_v2/stage2_dual_board_summary.json"
+        },
+        {
+          "@id": "analysis_v2/STAGE2_DUAL_BOARD_BENCH_REPORT.md"
+        }
+      ]
+    },
+    {
+      "@id": "#action-stage3-dual-board-mcpwm-v1",
+      "@type": "CreateAction",
+      "name": "Stage 3 v1: Dual-channel 80 MHz MCPWM hardware capture upgrade",
+      "description": "Initial MCPWM capture campaign (100.52 s raw JSON) documenting CAP0-before-CAP1 ISR dispatch inversion and host serialization clipping.",
+      "agent": {
+        "@id": "https://orcid.org/0009-0002-9980-270X"
+      },
+      "instrument": [
+        {
+          "@id": "#firmware-board1-hil-dual-b1-v1"
+        },
+        {
+          "@id": "#firmware-board2-hil-dual-b2-mcpwm-v1"
+        },
+        {
+          "@id": "https://github.com/Parvaz-Jamei/CodonTraceSwarm/tree/50f2d860f0e40da880b49d7bb7639e069d68b219"
+        },
+        {
+          "@id": "scripts/run_stage3_mcpwm_campaign.py"
+        },
+        {
+          "@id": "scripts/analyze_stage3_mcpwm.py"
+        }
+      ],
+      "object": [
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/"
+        }
+      ],
+      "result": [
+        {
+          "@id": "data/raw_v3/dual_board_mcpwm_ads1115/stage3_mcpwm_silicon.json"
+        },
+        {
+          "@id": "analysis_v3/stage3_mcpwm_summary.json"
+        },
+        {
+          "@id": "analysis_v3/STAGE3_MCPWM_BENCH_REPORT.md"
+        }
+      ]
+    },
+    {
+      "@id": "#action-stage3b-dual-board-mcpwm-v2",
+      "@type": "CreateAction",
+      "name": "Stage 3b v2: Chronological MCPWM capture and unclipped RC step response",
+      "description": "Per-channel timestamp-merged MCPWM capture with MEASURE_RC_ON_CHANGE (104.68 s raw JSON, 504 steps + 6 CRC-16 bad-frame probes).",
+      "agent": {
+        "@id": "https://orcid.org/0009-0002-9980-270X"
+      },
+      "instrument": [
+        {
+          "@id": "#firmware-board1-hil-dual-b1-v1"
+        },
+        {
+          "@id": "#firmware-board2-hil-dual-b2-mcpwm-v2"
+        },
+        {
+          "@id": "https://github.com/Parvaz-Jamei/CodonTraceSwarm/tree/50f2d860f0e40da880b49d7bb7639e069d68b219"
+        },
+        {
+          "@id": "scripts/run_stage3b_mcpwm_campaign.py"
+        },
+        {
+          "@id": "scripts/analyze_stage3_mcpwm.py"
+        }
+      ],
+      "object": [
+        {
+          "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/"
+        }
+      ],
+      "result": [
+        {
+          "@id": "data/raw_v3/dual_board_mcpwm_ads1115/stage3b_mcpwm_silicon.json"
+        },
+        {
+          "@id": "analysis_v3/stage3_mcpwm_summary.json"
+        },
+        {
+          "@id": "analysis_v3/STAGE3_MCPWM_BENCH_REPORT.md"
+        }
+      ]
+    },
+    {
+      "@id": ".github/workflows/ci.yml",
+      "@type": "File",
+      "name": "ci.yml",
+      "contentSize": "2083",
+      "encodingFormat": "text/yaml",
+      "sha256": "d70bc0bf9fb0ae73161edfd5e3a2cf82e9dab3b96762f4b0c4dd8d14a0187359"
+    },
+    {
+      "@id": ".zenodo.json",
+      "@type": "File",
+      "name": ".zenodo.json",
+      "contentSize": "3707",
+      "encodingFormat": "application/json",
+      "sha256": "96c483034ce820d2c83fa314f8ddf1b6260fb00c3abd92b3df79862e8bf27bf2"
+    },
+    {
+      "@id": "CHANGELOG.md",
+      "@type": "File",
+      "name": "CHANGELOG.md",
+      "contentSize": "8477",
+      "encodingFormat": "text/markdown",
+      "sha256": "4f1ef14079525b08b700b1be2d2fd3f3bb09883893e0ade3656be8345ac5d3ff"
+    },
+    {
+      "@id": "CITATION.cff",
+      "@type": "File",
+      "name": "CITATION.cff",
+      "contentSize": "4161",
+      "encodingFormat": "text/yaml",
+      "sha256": "fa725b968d506713e5469c055f77322d1f213724a0ea2e1c21a4303162dd2602"
+    },
+    {
+      "@id": "CONTRIBUTING.md",
+      "@type": "File",
+      "name": "CONTRIBUTING.md",
+      "contentSize": "5237",
+      "encodingFormat": "text/markdown",
+      "sha256": "a04a5073405a23dc5d54f23a31ee39fa6a49193d0ee553ab07a23f2e31eceb52"
+    },
+    {
+      "@id": "LICENSE",
+      "@type": "File",
+      "name": "LICENSE",
+      "contentSize": "1069",
+      "encodingFormat": "text/plain",
+      "sha256": "ae5428ace7c749f347494d1a73085188fa5bbcf6113bb09dd2c53f4acf00657e"
+    },
+    {
+      "@id": "README.md",
+      "@type": "File",
+      "name": "README.md",
+      "contentSize": "11115",
+      "encodingFormat": "text/markdown",
+      "sha256": "4b048f6bd3db0aab77b66e26aaac142924e47693fb6a84c299fe61429ae88b55"
+    },
+    {
+      "@id": "REPRODUCING.md",
+      "@type": "File",
+      "name": "REPRODUCING.md",
+      "contentSize": "13791",
+      "encodingFormat": "text/markdown",
+      "sha256": "f62be95698d770bee434980fab5d0c16259f1dcb8dd66819f8991ca9ac83ca35"
+    },
+    {
+      "@id": "STUDY_PLAN.md",
+      "@type": "File",
+      "name": "STUDY_PLAN.md",
+      "contentSize": "12029",
+      "encodingFormat": "text/markdown",
+      "sha256": "66b769321127cf8753b3049a5d385a706dff79017a885651948045fe9202247a"
+    },
+    {
+      "@id": "STUDY_PLAN_v2.md",
+      "@type": "File",
+      "name": "STUDY_PLAN_v2.md",
+      "contentSize": "15206",
+      "encodingFormat": "text/markdown",
+      "sha256": "541457f170a683785a87f5b119a727c266fe9186a5862a7ed70b1487055a58e3"
+    },
+    {
+      "@id": "STUDY_PLAN_v2_addendum.md",
+      "@type": "File",
+      "name": "STUDY_PLAN_v2_addendum.md",
+      "contentSize": "38383",
+      "encodingFormat": "text/markdown",
+      "sha256": "d0cd1c27b7f6f6385eece1017dad405304e84ed9994b458bdfabe69efb3ed15f"
+    },
+    {
+      "@id": "STUDY_PLAN_v2_errata.md",
+      "@type": "File",
+      "name": "STUDY_PLAN_v2_errata.md",
+      "contentSize": "5448",
+      "encodingFormat": "text/markdown",
+      "sha256": "29a538ec410d552ba872ef2406c4ad56f09002571997d7a8226fdaaa30e77882"
+    },
+    {
+      "@id": "VERSIONS.md",
+      "@type": "File",
+      "name": "VERSIONS.md",
+      "contentSize": "9219",
+      "encodingFormat": "text/markdown",
+      "sha256": "f4e90279b45086b64259318e8e3172378a9781c86225508f292fcfdfa4b2359b"
+    },
+    {
+      "@id": "analysis_v2/SINGLE_BOARD_V2_BENCH_REPORT.md",
+      "@type": "File",
+      "name": "SINGLE_BOARD_V2_BENCH_REPORT.md",
+      "contentSize": "70506",
+      "encodingFormat": "text/markdown",
+      "sha256": "4dd2528d65599e13f0aa35ce79837b9b105c720f66b400cc3468ebe1068ff9fe"
+    },
+    {
+      "@id": "analysis_v2/SINGLE_BOARD_V2_R2_BENCH_REPORT.md",
+      "@type": "File",
+      "name": "SINGLE_BOARD_V2_R2_BENCH_REPORT.md",
+      "contentSize": "31831",
+      "encodingFormat": "text/markdown",
+      "sha256": "108b31354a34e843afc1bc4135d1f03683234f8c792876dd720277b78b839c28"
+    },
+    {
+      "@id": "analysis_v2/SINGLE_BOARD_V2_R3_BENCH_REPORT.md",
+      "@type": "File",
+      "name": "SINGLE_BOARD_V2_R3_BENCH_REPORT.md",
+      "contentSize": "9634",
+      "encodingFormat": "text/markdown",
+      "sha256": "4c6bcae0e44d23e682417edb4e41570820110f66f507c1cd49e649979688b32b"
+    },
+    {
+      "@id": "analysis_v2/STAGE2_DUAL_BOARD_BENCH_REPORT.md",
+      "@type": "File",
+      "name": "STAGE2_DUAL_BOARD_BENCH_REPORT.md",
+      "contentSize": "27065",
+      "encodingFormat": "text/markdown",
+      "sha256": "bcdbeaaab73ab312cd18622a5951b6e91e30145d0ee3e8c5ee14d193536d4c9d"
+    },
+    {
+      "@id": "analysis_v2/single_board_pwm_r2_summary.json",
+      "@type": "File",
+      "name": "single_board_pwm_r2_summary.json",
+      "contentSize": "219332",
+      "encodingFormat": "application/json",
+      "sha256": "c88fd28959dc816e6dea8106701a3c9de4654e0e5b30bfe0f9d28d00a8fe60f4"
+    },
+    {
+      "@id": "analysis_v2/single_board_pwm_r3_summary.json",
+      "@type": "File",
+      "name": "single_board_pwm_r3_summary.json",
+      "contentSize": "68462",
+      "encodingFormat": "application/json",
+      "sha256": "e9127598efc307b0cb494a88cc9c3cdff08e35a6f93e08e13eaa29432601d774"
+    },
+    {
+      "@id": "analysis_v2/single_board_pwm_summary.json",
+      "@type": "File",
+      "name": "single_board_pwm_summary.json",
+      "contentSize": "362954",
+      "encodingFormat": "application/json",
+      "sha256": "5b8a960b12e5bc47001cd1395a5cb5cdbaa68d4fd2d5f7adb13d92209c408d6f"
+    },
+    {
+      "@id": "analysis_v2/stage2_dual_board_summary.json",
+      "@type": "File",
+      "name": "stage2_dual_board_summary.json",
+      "contentSize": "146060",
+      "encodingFormat": "application/json",
+      "sha256": "a78088fa7bb4693a05124ccf31f897a24a746cad9a0ee576222a31bb680f5cdb"
+    },
+    {
+      "@id": "analysis_v3/STAGE3_MCPWM_BENCH_REPORT.md",
+      "@type": "File",
+      "name": "STAGE3_MCPWM_BENCH_REPORT.md",
+      "contentSize": "13689",
+      "encodingFormat": "text/markdown",
+      "sha256": "c87299e7819d054fa7a9d67f4b08d8daf69709e5e9f710c25c9c530727220464"
+    },
+    {
+      "@id": "analysis_v3/stage3_mcpwm_summary.json",
+      "@type": "File",
+      "name": "stage3_mcpwm_summary.json",
+      "contentSize": "28551",
+      "encodingFormat": "application/json",
+      "sha256": "d5c31b236474924bfcb393032a81c2f4cb8738829e79165c78c3ab07253da395"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_blind50_rep01_40steps.jsonl",
+      "@type": "File",
+      "name": "d2_blind50_rep01_40steps.jsonl",
+      "contentSize": "51411",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "b24fd9d3f7d669f569f7581228c401ceb910b157140ef0423aca5904492911e8"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_blind50_rep02_40steps.jsonl",
+      "@type": "File",
+      "name": "d2_blind50_rep02_40steps.jsonl",
+      "contentSize": "51414",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "7fb0ea3d33a6482a748655a25c27dbf6de68f19c1ee657d6e69dc07c3200a4cf"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_blind50_rep03_40steps.jsonl",
+      "@type": "File",
+      "name": "d2_blind50_rep03_40steps.jsonl",
+      "contentSize": "51412",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "451cdf8eb91c304ae652cf51c86d523eab325add41a38c371926e4fd7ba3e86a"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_blind50_rep04_40steps.jsonl",
+      "@type": "File",
+      "name": "d2_blind50_rep04_40steps.jsonl",
+      "contentSize": "51424",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "946de22fd62e3d8ce03674e226143d702510c99ac59d89ce27f25999d29861e5"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_blind50_rep05_40steps.jsonl",
+      "@type": "File",
+      "name": "d2_blind50_rep05_40steps.jsonl",
+      "contentSize": "51407",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "82ed7b3f4742fdab50c38c91c5ef1b68e45a57d47e6fa4f0c0c037db0e06f32d"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_blind50_rep06_40steps.jsonl",
+      "@type": "File",
+      "name": "d2_blind50_rep06_40steps.jsonl",
+      "contentSize": "51427",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "cfca63e6f3654bf89200e0682a9397bdd71140874d4ce9350c0aace0c9a0bd36"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_blind50_rep07_40steps.jsonl",
+      "@type": "File",
+      "name": "d2_blind50_rep07_40steps.jsonl",
+      "contentSize": "51406",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "bb247bb5f5691cbdc67aa9252a439e6c77b7b0303bf5a97f6d75d28918bcd728"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_blind50_rep08_40steps.jsonl",
+      "@type": "File",
+      "name": "d2_blind50_rep08_40steps.jsonl",
+      "contentSize": "51411",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "16405435f3f90fc46a4ed7eaa272144dbce84d925223bab8fd75e7f910d4d3d0"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_blind50_rep09_40steps.jsonl",
+      "@type": "File",
+      "name": "d2_blind50_rep09_40steps.jsonl",
+      "contentSize": "51402",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "4d619295b7fb1ed81910de297daf25f5c59e34a3380a7e72f7daf20bcf46b957"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_blind50_rep10_40steps.jsonl",
+      "@type": "File",
+      "name": "d2_blind50_rep10_40steps.jsonl",
+      "contentSize": "51409",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "d8d6d55ccfcf7fc1cc62590ac38072cdc269df9f8d90c89df8e6a22ae10f2048"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_clean40_nosync.jsonl",
+      "@type": "File",
+      "name": "d2_clean40_nosync.jsonl",
+      "contentSize": "51956",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "569406f6acb64a66a76bce14b776594f78424e8167833fb33df2eb2e37d76263"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_clean40_sync_analog.jsonl",
+      "@type": "File",
+      "name": "d2_clean40_sync_analog.jsonl",
+      "contentSize": "57950",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "672ce82a67a64b80410f8e1889e4f33a041cde287dae30dc48bdb12fd9ccde3a"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_clean40_sync_digital.jsonl",
+      "@type": "File",
+      "name": "d2_clean40_sync_digital.jsonl",
+      "contentSize": "57985",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "5d9602bbdaa6c5b05ceb54ca81f3a82a2b059acebbf716c86d58195b4fdcf957"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_metrology_cliff_and_diagnostics.json",
+      "@type": "File",
+      "name": "d2_metrology_cliff_and_diagnostics.json",
+      "contentSize": "2043771",
+      "encodingFormat": "application/json",
+      "sha256": "1e7f80d50401d321a34992a02b0bbae087a6301b99cc55e3d3c2e06d2f9c1a21"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind100_rep01_40steps.jsonl",
+      "@type": "File",
+      "name": "d2_nonblind100_rep01_40steps.jsonl",
+      "contentSize": "57478",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "e8fcaaf3f64c4189f17f1bef3dd0b06f03b6ccfa158dfe23e145c3ffbb3c4ae8"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind100_rep02_40steps.jsonl",
+      "@type": "File",
+      "name": "d2_nonblind100_rep02_40steps.jsonl",
+      "contentSize": "57469",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "82d0ffa3c9c0eb368704e52023132ef225d73d1cf944e97290a33766262cfec3"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind100_rep03_40steps.jsonl",
+      "@type": "File",
+      "name": "d2_nonblind100_rep03_40steps.jsonl",
+      "contentSize": "57459",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "2d6d26ab02b5ff7db7d6803d4247bdcaa157e6903e7c714bff5519484d48dd66"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind100_rep04_40steps.jsonl",
+      "@type": "File",
+      "name": "d2_nonblind100_rep04_40steps.jsonl",
+      "contentSize": "57454",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "05430fd347724d5a136cd4c76f2d5a8be1d77da5c887ec577a9bee9d26e3fafd"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind100_rep05_40steps.jsonl",
+      "@type": "File",
+      "name": "d2_nonblind100_rep05_40steps.jsonl",
+      "contentSize": "57470",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "ae77034f7cb31ff2725ac9620384d9ccfc6f035ec19f89f7727d894b65ae2f7f"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind100_rep06_40steps.jsonl",
+      "@type": "File",
+      "name": "d2_nonblind100_rep06_40steps.jsonl",
+      "contentSize": "57445",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "88e5a94b03842480fb680c30644266554920cd89d0908a6b38e00215f9083e6b"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind100_rep07_40steps.jsonl",
+      "@type": "File",
+      "name": "d2_nonblind100_rep07_40steps.jsonl",
+      "contentSize": "57478",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "a7a3f4ffdd9d7b52d4c543f938ea186ed55f2b7ccda253ada1bf0554a467dce2"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind100_rep08_40steps.jsonl",
+      "@type": "File",
+      "name": "d2_nonblind100_rep08_40steps.jsonl",
+      "contentSize": "57458",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "f3c2c648603b6c0a11950024cfc75d385ee0b9142b671357490f97c57aba1ee9"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind100_rep09_40steps.jsonl",
+      "@type": "File",
+      "name": "d2_nonblind100_rep09_40steps.jsonl",
+      "contentSize": "57479",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "79a8301394d22901fdc78b2a9d90c2bb3c06fda00fb1301905c57b9d3f55af73"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind100_rep10_40steps.jsonl",
+      "@type": "File",
+      "name": "d2_nonblind100_rep10_40steps.jsonl",
+      "contentSize": "57487",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "20a322d8cf3c6005dbcc888d1ce0e704dc062adab3baa6551a27e6ec34774b81"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep01_40steps.jsonl",
+      "@type": "File",
+      "name": "d2_nonblind50_rep01_40steps.jsonl",
+      "contentSize": "57361",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "ea8178e89f1e157ce616b4950a8b62442203014aa5ad17a9659777177d34d6b3"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep02_40steps.jsonl",
+      "@type": "File",
+      "name": "d2_nonblind50_rep02_40steps.jsonl",
+      "contentSize": "57397",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "74ca4835f8e89119528f51d19f1cd06aa04e1fe3af23eb413ef0c079243a93b8"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep03_40steps.jsonl",
+      "@type": "File",
+      "name": "d2_nonblind50_rep03_40steps.jsonl",
+      "contentSize": "57376",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "a773fbf0f2621d5c7ec9bf8eb3f383f8b55de47674520c4cec073377281ea031"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep04_40steps.jsonl",
+      "@type": "File",
+      "name": "d2_nonblind50_rep04_40steps.jsonl",
+      "contentSize": "57365",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "db8d8ea9ba1840ce4e03d0a0a3203aa3b2a462187f33b6c46a2ce199253c910e"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep05_40steps.jsonl",
+      "@type": "File",
+      "name": "d2_nonblind50_rep05_40steps.jsonl",
+      "contentSize": "57380",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "ef1706636b50064ce9368f9bd0738cc29ae7e23b11e47d925422399e1ede4de4"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep06_40steps.jsonl",
+      "@type": "File",
+      "name": "d2_nonblind50_rep06_40steps.jsonl",
+      "contentSize": "57381",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "fc37ca9da0e445940b2d4f4b6dfebf8135d90fb6fcfb76f70b8436e2f1b8b900"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep07_40steps.jsonl",
+      "@type": "File",
+      "name": "d2_nonblind50_rep07_40steps.jsonl",
+      "contentSize": "57364",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "fd8f052ad8b7de7958ef62aac4958e992751f2219da7d55afb1f136462c2a8a6"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep08_40steps.jsonl",
+      "@type": "File",
+      "name": "d2_nonblind50_rep08_40steps.jsonl",
+      "contentSize": "57395",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "7bfab48fd8e2333cf334d3fa3c0ced167d05fc510315bf2e8a92bfcdddf78a17"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep09_40steps.jsonl",
+      "@type": "File",
+      "name": "d2_nonblind50_rep09_40steps.jsonl",
+      "contentSize": "57391",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "2dccfab575680b79b978b1572f051e9c74b16393456b107f8faeb5a14fe8987c"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep10_40steps.jsonl",
+      "@type": "File",
+      "name": "d2_nonblind50_rep10_40steps.jsonl",
+      "contentSize": "57380",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "a6706205b57d22300d804fd3e18ce86212d4a32f63a40dc05759b176404291cc"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep11_40steps.jsonl",
+      "@type": "File",
+      "name": "d2_nonblind50_rep11_40steps.jsonl",
+      "contentSize": "57375",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "1da81c027d1fef83e225fd1a9d00cf2141df18f8f4f8591326e4a91017811d30"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep12_40steps.jsonl",
+      "@type": "File",
+      "name": "d2_nonblind50_rep12_40steps.jsonl",
+      "contentSize": "57389",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "66103dddb22719f12ee17d3af01647b8c49fdfa1e5a34e3743449f542caa9555"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep13_40steps.jsonl",
+      "@type": "File",
+      "name": "d2_nonblind50_rep13_40steps.jsonl",
+      "contentSize": "57369",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "44705415d8003fb5f4e36aeadf293a9f2b8150f9f8317dc05748fbf15b3e07ac"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep14_40steps.jsonl",
+      "@type": "File",
+      "name": "d2_nonblind50_rep14_40steps.jsonl",
+      "contentSize": "57363",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "da070b8b1807baa10d8d0716727a06853088f3f42bdc2e5075d79773eb097a04"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep15_40steps.jsonl",
+      "@type": "File",
+      "name": "d2_nonblind50_rep15_40steps.jsonl",
+      "contentSize": "57380",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "0a1d55b2e70e7531609067f416bd51d49073c06333e6a2166c732fbeba6146a4"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep16_40steps.jsonl",
+      "@type": "File",
+      "name": "d2_nonblind50_rep16_40steps.jsonl",
+      "contentSize": "57371",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "250b23faf0f9185347547e38d22112441177795be7acb78a2179578d5635464a"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep17_40steps.jsonl",
+      "@type": "File",
+      "name": "d2_nonblind50_rep17_40steps.jsonl",
+      "contentSize": "57381",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "2f7ae365581085a4f562afb0f597514e2f8be60f3c23ee46933fe69ce37c0412"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep18_40steps.jsonl",
+      "@type": "File",
+      "name": "d2_nonblind50_rep18_40steps.jsonl",
+      "contentSize": "57393",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "e50f584a20af86efacea12ef00ce3a2c4c262afc8ccf2280e41cf37f663afde1"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep19_40steps.jsonl",
+      "@type": "File",
+      "name": "d2_nonblind50_rep19_40steps.jsonl",
+      "contentSize": "57408",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "d2d87ed2a0f1690842ba35be641b33760acc45d519cbec37775f0b8af63caa36"
+    },
+    {
+      "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_nonblind50_rep20_40steps.jsonl",
+      "@type": "File",
+      "name": "d2_nonblind50_rep20_40steps.jsonl",
+      "contentSize": "57395",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "560d1d9f5ca846c767b25172d5c2bc75ae85e9e4dd4bde854a1b54239599c054"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm/s1_clean_baseline_40steps.jsonl",
+      "@type": "File",
+      "name": "s1_clean_baseline_40steps.jsonl",
+      "contentSize": "23146",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "b9df300e3e8d87265746841d8725a3a284077a8e95c17a4a875cae66173ac783"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm/s1_diagnostics_latch_sweep_probe_crc.json",
+      "@type": "File",
+      "name": "s1_diagnostics_latch_sweep_probe_crc.json",
+      "contentSize": "47513",
+      "encodingFormat": "application/json",
+      "sha256": "ed0a880d2066c0a8904783fe0d8208a267453218197f36106e32727e2890c5e8"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm/s1_expanded_stationary_cliff_repeats.json",
+      "@type": "File",
+      "name": "s1_expanded_stationary_cliff_repeats.json",
+      "contentSize": "347543",
+      "encodingFormat": "application/json",
+      "sha256": "c4e92b6b197d3215ff7b98d11d90cc1b5f80efbcd2aa0dfa9d459b9bf96863ff"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm/s1_rep01_40steps.jsonl",
+      "@type": "File",
+      "name": "s1_rep01_40steps.jsonl",
+      "contentSize": "22875",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "60ce667160489640ff028ea07d1fdf2e23b1923e0972f1773705706dee9579f6"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm/s1_rep02_rts_40steps.jsonl",
+      "@type": "File",
+      "name": "s1_rep02_rts_40steps.jsonl",
+      "contentSize": "22873",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "045c165ccd4041b4f80ed2bb0d2210e2a02e479bfe72f3c0fd1dc11c6a12ba63"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm/s1_rep03_rts_40steps.jsonl",
+      "@type": "File",
+      "name": "s1_rep03_rts_40steps.jsonl",
+      "contentSize": "22879",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "8b5d19cdc63ee9960ada72bdf66af73d1a8c94e15af915a7486c1ffb76c14ee9"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm/s1_rep04_rts_40steps.jsonl",
+      "@type": "File",
+      "name": "s1_rep04_rts_40steps.jsonl",
+      "contentSize": "22882",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "3f5bcc76837d98bd5bf1beac6bd7b351587a0ed2ceddf092ca7d1a1259897802"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm/s1_rep05_rts_40steps.jsonl",
+      "@type": "File",
+      "name": "s1_rep05_rts_40steps.jsonl",
+      "contentSize": "22887",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "1960f631940ff32dabf5ab7a59691da14f3c4f789155fa989152f8343b79c511"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm/s1_rep06_rts_40steps.jsonl",
+      "@type": "File",
+      "name": "s1_rep06_rts_40steps.jsonl",
+      "contentSize": "22883",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "1a17a733b26de1cb74aa73754b5db8b28ecc39e6f91527003a3d09ec22fd1717"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm/s1_rep07_rts_40steps.jsonl",
+      "@type": "File",
+      "name": "s1_rep07_rts_40steps.jsonl",
+      "contentSize": "22876",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "fb8fa1f8a6c586b02015426d3813cfc554feffec9feb3143a16055c9e3f6d4f8"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm/s1_rep08_rts_40steps.jsonl",
+      "@type": "File",
+      "name": "s1_rep08_rts_40steps.jsonl",
+      "contentSize": "22884",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "a255e367218ace6e167978c864b01ab7c91fcb9473068b3f766131bdd75afc36"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm/s1_rep09_rts_40steps.jsonl",
+      "@type": "File",
+      "name": "s1_rep09_rts_40steps.jsonl",
+      "contentSize": "22879",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "6abaf055614dbe3a76865af018effe47e5e69aa6f450ba4b3166c82220b01aac"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm/s1_rep10_rts_40steps.jsonl",
+      "@type": "File",
+      "name": "s1_rep10_rts_40steps.jsonl",
+      "contentSize": "22879",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "90ebb5b9cab33a07e8f52027ec78b084b49f173748642a26be86c10a80318f49"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm_r2/s1_r2_metastability_and_multiduty.json",
+      "@type": "File",
+      "name": "s1_r2_metastability_and_multiduty.json",
+      "contentSize": "114426",
+      "encodingFormat": "application/json",
+      "sha256": "9d293fd1a2e0544bca8232cf8049a2ceb83cf3b3d0439d84650beea737673500"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm_r2/s1_r2_rep01_rts_40steps.jsonl",
+      "@type": "File",
+      "name": "s1_r2_rep01_rts_40steps.jsonl",
+      "contentSize": "23389",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "4a4d5784917a9e261143e9690e15e583038e142afa8d498b4059883d1db10aab"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm_r2/s1_r2_rep02_rts_40steps.jsonl",
+      "@type": "File",
+      "name": "s1_r2_rep02_rts_40steps.jsonl",
+      "contentSize": "23370",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "d9dfe5a0be07b5fe6bedf1fc20baadb066987d842882419bd4cd488a1af0f4f6"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm_r2/s1_r2_rep03_rts_40steps.jsonl",
+      "@type": "File",
+      "name": "s1_r2_rep03_rts_40steps.jsonl",
+      "contentSize": "23374",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "d74fd209e18a123866df1383633924a695f60841748a841b1f263ba0bc6abd69"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm_r2/s1_r2_rep04_rts_40steps.jsonl",
+      "@type": "File",
+      "name": "s1_r2_rep04_rts_40steps.jsonl",
+      "contentSize": "23377",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "1120508d51f73d98251a060990065ade7e7d58c6d3c9b1a8cae602faffe96b85"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm_r2/s1_r2_rep05_rts_40steps.jsonl",
+      "@type": "File",
+      "name": "s1_r2_rep05_rts_40steps.jsonl",
+      "contentSize": "23396",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "9ab5e205b9a9b5816456574acf80e8ab5fca861a5de98caa05770bf9194ea414"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm_r2/s1_r2_rep06_rts_40steps.jsonl",
+      "@type": "File",
+      "name": "s1_r2_rep06_rts_40steps.jsonl",
+      "contentSize": "23364",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "d382584e38a46805016e719a01fd5792f47622b22d7a096d81f78a98696445d8"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm_r2/s1_r2_rep07_rts_40steps.jsonl",
+      "@type": "File",
+      "name": "s1_r2_rep07_rts_40steps.jsonl",
+      "contentSize": "23375",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "a3691ab97366047a804138ed4dcfda184102afa87c48e72ce8b2146b74414ce9"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm_r2/s1_r2_rep08_rts_40steps.jsonl",
+      "@type": "File",
+      "name": "s1_r2_rep08_rts_40steps.jsonl",
+      "contentSize": "23378",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "ab6238a1d81f277dd9b3ec8008d8ea8c8b4b063c6be7cdf33a43a4079275c0c4"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm_r2/s1_r2_rep09_rts_40steps.jsonl",
+      "@type": "File",
+      "name": "s1_r2_rep09_rts_40steps.jsonl",
+      "contentSize": "23376",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "51813dd7f2582484ac9abc5701925d5098937b593ac9f0a2e1ab247e24122f38"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm_r2/s1_r2_rep10_rts_40steps.jsonl",
+      "@type": "File",
+      "name": "s1_r2_rep10_rts_40steps.jsonl",
+      "contentSize": "23394",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "84a75f0fb50f2c99eb347f9df0670a6796b28d0e18e0fc320a6f33914c46320b"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep01_rts_40steps.jsonl",
+      "@type": "File",
+      "name": "s1_r3_rep01_rts_40steps.jsonl",
+      "contentSize": "23384",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "2adba6066d96daf92c2bfb9c01c0ed8a3d65ae1b69f344798cb64482f8cd30b6"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep02_rts_40steps.jsonl",
+      "@type": "File",
+      "name": "s1_r3_rep02_rts_40steps.jsonl",
+      "contentSize": "23374",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "1e2cf93c22684176c9b73355074eb541b5050e29bb0ccce6b095512ab3043a24"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep03_rts_40steps.jsonl",
+      "@type": "File",
+      "name": "s1_r3_rep03_rts_40steps.jsonl",
+      "contentSize": "23356",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "d2ade36eac6672a53c3d98c918d9bb89f156bed719832590ca50dd23a2742db3"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep04_rts_40steps.jsonl",
+      "@type": "File",
+      "name": "s1_r3_rep04_rts_40steps.jsonl",
+      "contentSize": "23371",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "e45a9f1fbb782738498217adead057b34f30c46f819c3b28a84827dcc91e1a1d"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep05_rts_40steps.jsonl",
+      "@type": "File",
+      "name": "s1_r3_rep05_rts_40steps.jsonl",
+      "contentSize": "23361",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "c3cafb9261950bd252ca8b9931f0605f0ee1049328279b9dca6e62191802bd19"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep06_rts_40steps.jsonl",
+      "@type": "File",
+      "name": "s1_r3_rep06_rts_40steps.jsonl",
+      "contentSize": "23367",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "243e1ed1a1ac2cc4d2ca1c6d3ccffea0de4c05209b58d5cd2512f339ea06a18d"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep07_rts_40steps.jsonl",
+      "@type": "File",
+      "name": "s1_r3_rep07_rts_40steps.jsonl",
+      "contentSize": "23365",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "67f1148c7102b9b9320d94595147072aa0d1b366aa458ac14bd3e4be21f1260d"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep08_rts_40steps.jsonl",
+      "@type": "File",
+      "name": "s1_r3_rep08_rts_40steps.jsonl",
+      "contentSize": "23368",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "63fa70a1762f387906f021b03ddf8999835e3afdbfb7be62304ce3db74231465"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep09_rts_40steps.jsonl",
+      "@type": "File",
+      "name": "s1_r3_rep09_rts_40steps.jsonl",
+      "contentSize": "23373",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "e3cd7fa263e51bf7af62cc492980c39c63b634fd286278675d5d44c0881533c7"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep10_rts_40steps.jsonl",
+      "@type": "File",
+      "name": "s1_r3_rep10_rts_40steps.jsonl",
+      "contentSize": "23374",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "6865d9ee867fe9af811c93ac66d8dce439ca9101aa3c82d527e6ab141f2eb880"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep11_rts_40steps.jsonl",
+      "@type": "File",
+      "name": "s1_r3_rep11_rts_40steps.jsonl",
+      "contentSize": "23377",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "0138058a274cadf7577a2098e069e4545968e4f92ef4fe2363e9ecfdb15ede32"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep12_rts_40steps.jsonl",
+      "@type": "File",
+      "name": "s1_r3_rep12_rts_40steps.jsonl",
+      "contentSize": "23367",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "4e55ba775956f1e61b5c6a31117504de0edfce60178f7dc8d3cf481d2c9110d5"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep13_rts_40steps.jsonl",
+      "@type": "File",
+      "name": "s1_r3_rep13_rts_40steps.jsonl",
+      "contentSize": "23369",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "aa8672f5d81e4dc849f6ff912987bc6797074f36b93fe7cf75c579cbb8d7e1d7"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep14_rts_40steps.jsonl",
+      "@type": "File",
+      "name": "s1_r3_rep14_rts_40steps.jsonl",
+      "contentSize": "23362",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "3048d598cd292ccfa668bf5f4c7b2cc8c5e47f9ce1bc10b0bd4b43d33e904087"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep15_rts_40steps.jsonl",
+      "@type": "File",
+      "name": "s1_r3_rep15_rts_40steps.jsonl",
+      "contentSize": "23379",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "7c47ed126215fd60197b3ed070ff0366e5e8c8909682b0c7d0f081e1c7bdb5dc"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep16_rts_40steps.jsonl",
+      "@type": "File",
+      "name": "s1_r3_rep16_rts_40steps.jsonl",
+      "contentSize": "23346",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "6e01ae725f1793a504d985ceb96f94523f78a16f46f01b682e1a6bb5dc5377f3"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep17_rts_40steps.jsonl",
+      "@type": "File",
+      "name": "s1_r3_rep17_rts_40steps.jsonl",
+      "contentSize": "23423",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "f41a4e412010d920a9119b3195cca231bea148a6963d5c80e65c47d52ad895c8"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep18_rts_40steps.jsonl",
+      "@type": "File",
+      "name": "s1_r3_rep18_rts_40steps.jsonl",
+      "contentSize": "23363",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "836c85d7314c10d7c3c1ee96aee922dbeee358a5b344f7e26a726e5bf14998e1"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep19_rts_40steps.jsonl",
+      "@type": "File",
+      "name": "s1_r3_rep19_rts_40steps.jsonl",
+      "contentSize": "23373",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "a5f977559c47bd5912519912a183f7b0e60d81f2634415c7fd8f796cb38a01af"
+    },
+    {
+      "@id": "data/raw_v2/single_board_pwm_r3/s1_r3_rep20_rts_40steps.jsonl",
+      "@type": "File",
+      "name": "s1_r3_rep20_rts_40steps.jsonl",
+      "contentSize": "23359",
+      "encodingFormat": "application/x-ndjson",
+      "sha256": "f42c6fa34b4bcf1715e158e0dcfe43bb221ce12fa8c8def8f160e9e1180ebd79"
+    },
+    {
+      "@id": "data/raw_v3/dual_board_mcpwm_ads1115/stage3_mcpwm_silicon.json",
+      "@type": "File",
+      "name": "stage3_mcpwm_silicon.json",
+      "contentSize": "1013127",
+      "encodingFormat": "application/json",
+      "sha256": "3d840cab074f303058b4824776ea60053406eaa46dfaf8cd76f86fe4bdf6532b"
+    },
+    {
+      "@id": "data/raw_v3/dual_board_mcpwm_ads1115/stage3b_mcpwm_silicon.json",
+      "@type": "File",
+      "name": "stage3b_mcpwm_silicon.json",
+      "contentSize": "1025753",
+      "encodingFormat": "application/json",
+      "sha256": "e783848a80aebcc4fda87acc70e7959a6bf89214043533169a9456144914f73f"
+    },
+    {
+      "@id": "docs/ARCHITECTURE.md",
+      "@type": "File",
+      "name": "ARCHITECTURE.md",
+      "contentSize": "8754",
+      "encodingFormat": "text/markdown",
+      "sha256": "502f67db38965019670b2729116325d105edd3995c2199b87c2de5f917a96d26"
+    },
+    {
+      "@id": "docs/DOI_AND_PROVENANCE.md",
+      "@type": "File",
+      "name": "DOI_AND_PROVENANCE.md",
+      "contentSize": "7932",
+      "encodingFormat": "text/markdown",
+      "sha256": "ad0c488567d5b75ce1e3242daba6c3c6040b17d25aec2c7a0cf68050d0624c17"
+    },
+    {
+      "@id": "docs/HARDWARE_SETUP.md",
+      "@type": "File",
+      "name": "HARDWARE_SETUP.md",
+      "contentSize": "8177",
+      "encodingFormat": "text/markdown",
+      "sha256": "9051f040a9df9ba88ed3237e097fda728c8f06753ae1dbdce3adbe83d6992b1c"
+    },
+    {
+      "@id": "firmware/esp32s3_hil/esp32s3_hil.ino",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "esp32s3_hil.ino",
+      "contentSize": "23645",
+      "encodingFormat": "text/x-c++src",
+      "sha256": "b1d6b23671184ec50f85bb8177e05a3d6fc0792611d8123d04ca5bfc3a1b30e7"
+    },
+    {
+      "@id": "firmware/esp32s3_hil/platformio.ini",
+      "@type": "File",
+      "name": "platformio.ini",
+      "contentSize": "654",
+      "encodingFormat": "text/plain",
+      "sha256": "14f8d2f39767dce443da31956b3b6587e33b75eb5ef632185a05e3c74e968436"
+    },
+    {
+      "@id": "firmware/esp32s3_hil_v2/esp32s3_hil_v2.ino",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "esp32s3_hil_v2.ino",
+      "contentSize": "45103",
+      "encodingFormat": "text/x-c++src",
+      "sha256": "f14a225926a206f3bd831d4e60116612df343887a991c757533b2033ab933286"
+    },
+    {
+      "@id": "firmware/esp32s3_hil_v2/platformio.ini",
+      "@type": "File",
+      "name": "platformio.ini",
+      "contentSize": "1543",
+      "encodingFormat": "text/plain",
+      "sha256": "f658ac4269070647d406cea1f0b2f634c84e766bd93e3caa0b20d5fac8e73936"
+    },
+    {
+      "@id": "firmware/esp32s3_hil_v2_dual_board1/esp32s3_hil_v2_dual_board1.ino",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "esp32s3_hil_v2_dual_board1.ino",
+      "contentSize": "27329",
+      "encodingFormat": "text/x-c++src",
+      "sha256": "9fdb764a40e0f712bef60610c9c245ac1da4936abfe4ac1eca9d9fdda8d0e9f8"
+    },
+    {
+      "@id": "firmware/esp32s3_hil_v2_dual_board1/platformio.ini",
+      "@type": "File",
+      "name": "platformio.ini",
+      "contentSize": "1083",
+      "encodingFormat": "text/plain",
+      "sha256": "5a38e591a539673ad6094e1c418396674df365704019f0a44a32e90d746ed0da"
+    },
+    {
+      "@id": "firmware/esp32s3_hil_v2_dual_board2/esp32s3_hil_v2_dual_board2.ino",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "esp32s3_hil_v2_dual_board2.ino",
+      "contentSize": "39974",
+      "encodingFormat": "text/x-c++src",
+      "sha256": "4584104f38b5c3a9b246c1c86dc492f1cc068de6682beb15bb323df8c1d4d3d8"
+    },
+    {
+      "@id": "firmware/esp32s3_hil_v2_dual_board2/platformio.ini",
+      "@type": "File",
+      "name": "platformio.ini",
+      "contentSize": "1703",
+      "encodingFormat": "text/plain",
+      "sha256": "51b8456f450c4c03a11b30027a9fb7dfd02a1f562dc38014db762eeccdea0d92"
+    },
+    {
+      "@id": "firmware/esp32s3_hil_v3_dual_board2_mcpwm/esp32s3_hil_v3_dual_board2_mcpwm.ino",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "esp32s3_hil_v3_dual_board2_mcpwm.ino",
+      "contentSize": "56474",
+      "encodingFormat": "text/x-c++src",
+      "sha256": "8a5686c9178a952e2930918569c616b3242e527cb23f1424c39e36d539839933"
+    },
+    {
+      "@id": "firmware/esp32s3_hil_v3_dual_board2_mcpwm/platformio.ini",
+      "@type": "File",
+      "name": "platformio.ini",
+      "contentSize": "1531",
+      "encodingFormat": "text/plain",
+      "sha256": "ffc88a73b498d4751329f17725d224206e03fec52b5f35d02dd3802b3fa0bd1f"
+    },
+    {
+      "@id": "firmware/swarm_s3_bench/platformio.ini",
+      "@type": "File",
+      "name": "platformio.ini",
+      "contentSize": "546",
+      "encodingFormat": "text/plain",
+      "sha256": "57e565d95450412bd59fbae22bd84967e1abd4f47ec4cd9eebbc797368bfca68"
+    },
+    {
+      "@id": "firmware/swarm_s3_bench/swarm_s3_bench.ino",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "swarm_s3_bench.ino",
+      "contentSize": "11740",
+      "encodingFormat": "text/x-c++src",
+      "sha256": "050386fb8a7062d90ae42dd12a06f6a93df8bf163d9bdda026e7cde85408ed7f"
+    },
+    {
+      "@id": "pyproject.toml",
+      "@type": "File",
+      "name": "pyproject.toml",
+      "contentSize": "933",
+      "encodingFormat": "application/toml",
+      "sha256": "8ce40d2532fd8072f4f1884cd90124b7ab162bf3e6dbe839a6f4801bfc1bca7c"
+    },
+    {
+      "@id": "scripts/analyze_single_board_v2.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "analyze_single_board_v2.py",
+      "contentSize": "105547",
+      "encodingFormat": "text/x-python",
+      "sha256": "150925f6a66f146521095b6d89b136584ebbbecba5750f079474f779086e9db2"
+    },
+    {
+      "@id": "scripts/analyze_single_board_v2_r2.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "analyze_single_board_v2_r2.py",
+      "contentSize": "80599",
+      "encodingFormat": "text/x-python",
+      "sha256": "94a1727943af3b8a51c2a67149da9c44025cd0a54bd95f266f12393441c1bb72"
+    },
+    {
+      "@id": "scripts/analyze_single_board_v2_r3.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "analyze_single_board_v2_r3.py",
+      "contentSize": "26855",
+      "encodingFormat": "text/x-python",
+      "sha256": "99179865cf0aaf153669cc77c1a6ad7cf2b254615971ee07f90f783b9624ccd1"
+    },
+    {
+      "@id": "scripts/analyze_stage2_dual_board.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "analyze_stage2_dual_board.py",
+      "contentSize": "55777",
+      "encodingFormat": "text/x-python",
+      "sha256": "9ec899daab45eccf71cf29c54f9118df2231d0ce21d63149807c9dcd15bd1654"
+    },
+    {
+      "@id": "scripts/analyze_stage3_mcpwm.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "analyze_stage3_mcpwm.py",
+      "contentSize": "21415",
+      "encodingFormat": "text/x-python",
+      "sha256": "b93cc14cb23e44fc3f800c9c701337a9fcc36c68ebdbb914e4ed3ad310b53dcc"
+    },
+    {
+      "@id": "scripts/build_release_v7_manifest.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "build_release_v7_manifest.py",
+      "contentSize": "47911",
+      "encodingFormat": "text/x-python",
+      "sha256": "6b33f219c886f8e22f43e4efe78ea21d49e640692e0ffc6ee7f1e85bd9c2edad"
+    },
+    {
+      "@id": "scripts/run_stage2_dual_board_campaign.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "run_stage2_dual_board_campaign.py",
+      "contentSize": "26063",
+      "encodingFormat": "text/x-python",
+      "sha256": "bbbba8018dfc0a03625e6767ff18a57096cea408f196e73bb639b6afeb0315e9"
+    },
+    {
+      "@id": "scripts/run_stage3_mcpwm_campaign.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "run_stage3_mcpwm_campaign.py",
+      "contentSize": "14773",
+      "encodingFormat": "text/x-python",
+      "sha256": "7ed46bf698968fc249f7b07821f9ef7142eb647dbc2cf3d5f4500aa3e8020498"
+    },
+    {
+      "@id": "scripts/run_stage3b_mcpwm_campaign.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "run_stage3b_mcpwm_campaign.py",
+      "contentSize": "16049",
+      "encodingFormat": "text/x-python",
+      "sha256": "dc562b224e727480b625cd04ea6231ba35cba5184646d22ba859546e6a4da937"
+    },
+    {
+      "@id": "scripts/verify_release_manifest.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "verify_release_manifest.py",
+      "contentSize": "35089",
+      "encodingFormat": "text/x-python",
+      "sha256": "9a427e59f8cabd89dce0cfcaff0722bc6411d5fdc2c3524d3badf156daaca991"
+    },
+    {
+      "@id": "src/hil_study/__init__.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "__init__.py",
+      "contentSize": "96",
+      "encodingFormat": "text/x-python",
+      "sha256": "9845e51bd92a97b449578718b407cefa995ed940f04955e6189404a7f1392a98"
+    },
+    {
+      "@id": "src/hil_study/_platform.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "_platform.py",
+      "contentSize": "7885",
+      "encodingFormat": "text/x-python",
+      "sha256": "4ac111fdb9421a0126abffc94167601d6931aba780eb6faa81d118a816d83a3d"
+    },
+    {
+      "@id": "src/hil_study/advanced_analyses.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "advanced_analyses.py",
+      "contentSize": "38234",
+      "encodingFormat": "text/x-python",
+      "sha256": "85f3fab56edc08cbe0997beea0d3892164e532161489dc2e21f208881a106ce3"
+    },
+    {
+      "@id": "src/hil_study/apply_zenodo_doi.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "apply_zenodo_doi.py",
+      "contentSize": "17377",
+      "encodingFormat": "text/x-python",
+      "sha256": "ff6559b29200dc647b6f22515b349ae02bf02db1740daf57568d487e34858686"
+    },
+    {
+      "@id": "src/hil_study/bergman.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "bergman.py",
+      "contentSize": "9137",
+      "encodingFormat": "text/x-python",
+      "sha256": "50fa1711d97b2bce4ec4d814a35568c61c118f008838c5b41fb8f96bd6815588"
+    },
+    {
+      "@id": "src/hil_study/bergman_sc.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "bergman_sc.py",
+      "contentSize": "5757",
+      "encodingFormat": "text/x-python",
+      "sha256": "611ea31b4898975bcbf0578d1e1d6cca3e956a24825b4f8cad48ba63ad52fc33"
+    },
+    {
+      "@id": "src/hil_study/build_bundle.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "build_bundle.py",
+      "contentSize": "15823",
+      "encodingFormat": "text/x-python",
+      "sha256": "fb76ee7e835a43bbcdbd28e0f07e2b19368b4b86f1420fd7022ceeec5de20ea1"
+    },
+    {
+      "@id": "src/hil_study/build_bundle_v2.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "build_bundle_v2.py",
+      "contentSize": "19254",
+      "encodingFormat": "text/x-python",
+      "sha256": "d96f1d58d5964a70c873fe9194bbdb503ef8ff7f4514f1dbf880914d19da000f"
+    },
+    {
+      "@id": "src/hil_study/cgm_model.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "cgm_model.py",
+      "contentSize": "8736",
+      "encodingFormat": "text/x-python",
+      "sha256": "3fd833ce6e85f03be8560b98defd3d3fc9a96500c564be38ca35f71791f91228"
+    },
+    {
+      "@id": "src/hil_study/compare_runs.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "compare_runs.py",
+      "contentSize": "18315",
+      "encodingFormat": "text/x-python",
+      "sha256": "6e3ed706f3c024b7db44a4cd85b6f5b223a178231272b65aae05158a33e6c764"
+    },
+    {
+      "@id": "src/hil_study/dual_board_v2.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "dual_board_v2.py",
+      "contentSize": "83931",
+      "encodingFormat": "text/x-python",
+      "sha256": "c8f4465a9521718eb2114b3fb3d5bd1f64fd22b3aec072b702fc8516576eddc6"
+    },
+    {
+      "@id": "src/hil_study/equilibrium_run.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "equilibrium_run.py",
+      "contentSize": "34128",
+      "encodingFormat": "text/x-python",
+      "sha256": "50a599fc1834747d2f52abcacfeca9452db13622c5ede1398399c2eff6211ef7"
+    },
+    {
+      "@id": "src/hil_study/exploratory_runs.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "exploratory_runs.py",
+      "contentSize": "27067",
+      "encodingFormat": "text/x-python",
+      "sha256": "811a87893f64d8f7491bb70dbb6e452bdd19176cf532d09a567e1ed3f757ca07"
+    },
+    {
+      "@id": "src/hil_study/fault_free_frontier.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "fault_free_frontier.py",
+      "contentSize": "15420",
+      "encodingFormat": "text/x-python",
+      "sha256": "fba35b5890894658083521d2be383e720d591fa8e388328eea6d5af44db238d6"
+    },
+    {
+      "@id": "src/hil_study/fault_suite.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "fault_suite.py",
+      "contentSize": "14426",
+      "encodingFormat": "text/x-python",
+      "sha256": "ad1e6491cad3a35cab8b7d0a2e0abb6885fd4a32e4216e6110a33d37391813e1"
+    },
+    {
+      "@id": "src/hil_study/heldout_faults.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "heldout_faults.py",
+      "contentSize": "7232",
+      "encodingFormat": "text/x-python",
+      "sha256": "071f7f67fba8043bfc4e43af0c0f5d585a21889d71af49e8d24efe2a5f0d303d"
+    },
+    {
+      "@id": "src/hil_study/hovorka.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "hovorka.py",
+      "contentSize": "21573",
+      "encodingFormat": "text/x-python",
+      "sha256": "babd83e27ea16772c510348929bb24b30eb386ca4b591882dc74c9e40888073d"
+    },
+    {
+      "@id": "src/hil_study/journal.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "journal.py",
+      "contentSize": "3031",
+      "encodingFormat": "text/x-python",
+      "sha256": "d003ff7d7d1951397ed7bebf32507a28289a5c650564e2178764857bc3139bc2"
+    },
+    {
+      "@id": "src/hil_study/line_frame.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "line_frame.py",
+      "contentSize": "703",
+      "encodingFormat": "text/x-python",
+      "sha256": "746457b36b56f4c991a980f4d44296764f0a978a374cc8e877ea76d6d318c2a3"
+    },
+    {
+      "@id": "src/hil_study/make_fig3_midday30.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "make_fig3_midday30.py",
+      "contentSize": "9256",
+      "encodingFormat": "text/x-python",
+      "sha256": "fc9ee5be87cf4027974b8db3065d723b51d95c60f13219c9a1f25a5b47092477"
+    },
+    {
+      "@id": "src/hil_study/make_figures.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "make_figures.py",
+      "contentSize": "8689",
+      "encodingFormat": "text/x-python",
+      "sha256": "d3bc33fdee79eb5b36eedbefbb764fb900ec9fd2a09dc871735e1d4a4ca7f914"
+    },
+    {
+      "@id": "src/hil_study/make_figures_v4.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "make_figures_v4.py",
+      "contentSize": "12468",
+      "encodingFormat": "text/x-python",
+      "sha256": "209b8cff99ff16ef262ac51d7a0399c22872ea431039c76c78819f823d827213"
+    },
+    {
+      "@id": "src/hil_study/package_zenodo.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "package_zenodo.py",
+      "contentSize": "5517",
+      "encodingFormat": "text/x-python",
+      "sha256": "bccb27de7b21d5398dce7da256a1b0791a972e247c62ff2259d7be3a1825df79"
+    },
+    {
+      "@id": "src/hil_study/package_zenodo_v6.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "package_zenodo_v6.py",
+      "contentSize": "12680",
+      "encodingFormat": "text/x-python",
+      "sha256": "19a9e6fce039c18f15e4b99d918fcff2e1fc5ba74787221d1eaa21d579725123"
+    },
+    {
+      "@id": "src/hil_study/protocol.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "protocol.py",
+      "contentSize": "4774",
+      "encodingFormat": "text/x-python",
+      "sha256": "01499ed896ed1851c227cc1efe92f31985e41b847039243b07c68a86ec37d56d"
+    },
+    {
+      "@id": "src/hil_study/protocol_v2.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "protocol_v2.py",
+      "contentSize": "40910",
+      "encodingFormat": "text/x-python",
+      "sha256": "75405122b5e71bbf54304b5d0da15dc02e1b48fac51953a4a634b7c76590131d"
+    },
+    {
+      "@id": "src/hil_study/run_power_check.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "run_power_check.py",
+      "contentSize": "2831",
+      "encodingFormat": "text/x-python",
+      "sha256": "d4366b190a0fbeaf713278fc2716b711f86ca1931882966f2b3693e026323611"
+    },
+    {
+      "@id": "src/hil_study/runner.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "runner.py",
+      "contentSize": "24254",
+      "encodingFormat": "text/x-python",
+      "sha256": "5362e0ee31163e328d5638181ef32e7fb1f7edf24f39e7ccdc6a79263eceb6ab"
+    },
+    {
+      "@id": "src/hil_study/single_board_v2.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "single_board_v2.py",
+      "contentSize": "16613",
+      "encodingFormat": "text/x-python",
+      "sha256": "2c4b25d14ba409153de96c345742b62ac71e46d49492fd2b8123f36c3c1a9f38"
+    },
+    {
+      "@id": "src/hil_study/subtle_faults.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "subtle_faults.py",
+      "contentSize": "16617",
+      "encodingFormat": "text/x-python",
+      "sha256": "452f3c0cc4ea2b0e19303a19d81e0c29cfde4dd0af5c302bd8e01d42e72bb32a"
+    },
+    {
+      "@id": "src/hil_study/transport_interface.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "transport_interface.py",
+      "contentSize": "12081",
+      "encodingFormat": "text/x-python",
+      "sha256": "960d24d50325d766851f9cb66603ed5ba5bc589f9316837a446e9a6978a45b85"
+    },
+    {
+      "@id": "src/hil_study/v5_unified_eq.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "v5_unified_eq.py",
+      "contentSize": "52711",
+      "encodingFormat": "text/x-python",
+      "sha256": "6e1bf14c07ff3f9c43cf16e826c0d9e462435610b221c82e953c4c9ae5c156b3"
+    },
+    {
+      "@id": "tests/conftest.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "conftest.py",
+      "contentSize": "365",
+      "encodingFormat": "text/x-python",
+      "sha256": "977b5469cdb505f528beb120dc4919ead400ba9538d46db7eba1df4a68e4cd8a"
+    },
+    {
+      "@id": "tests/test_bergman_and_pd.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "test_bergman_and_pd.py",
+      "contentSize": "4234",
+      "encodingFormat": "text/x-python",
+      "sha256": "fbf1aa8f25959a0fa304ebeda8a1d50ace56de72af29cb04743766fb20a669c0"
+    },
+    {
+      "@id": "tests/test_bundle_v2_consistency.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "test_bundle_v2_consistency.py",
+      "contentSize": "12276",
+      "encodingFormat": "text/x-python",
+      "sha256": "2e728d06140eed3ceec3ee54b87ffff1af50cdf388a5836146a59c7f180aa6d2"
+    },
+    {
+      "@id": "tests/test_cgm_model.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "test_cgm_model.py",
+      "contentSize": "5146",
+      "encodingFormat": "text/x-python",
+      "sha256": "d18bf157662117fccdd7345a84cc7312b0648d25b6aad8504272f865dfc32954"
+    },
+    {
+      "@id": "tests/test_dual_board_v2.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "test_dual_board_v2.py",
+      "contentSize": "46549",
+      "encodingFormat": "text/x-python",
+      "sha256": "1d75a07612c4ac48e790739ea6ecdd1e2bf817a4d11ca172619a0ab067ae923e"
+    },
+    {
+      "@id": "tests/test_fault_free_frontier.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "test_fault_free_frontier.py",
+      "contentSize": "17085",
+      "encodingFormat": "text/x-python",
+      "sha256": "5abb77c82eef622fa57b15865304005113454f3bde76bf1f6be2d70158539fb4"
+    },
+    {
+      "@id": "tests/test_hovorka_eq.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "test_hovorka_eq.py",
+      "contentSize": "10690",
+      "encodingFormat": "text/x-python",
+      "sha256": "0216faef0b6386ec5e01a8cc66dd00cf41031428d0376884e9f484e8a46a86d5"
+    },
+    {
+      "@id": "tests/test_lineframe_interop.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "test_lineframe_interop.py",
+      "contentSize": "9114",
+      "encodingFormat": "text/x-python",
+      "sha256": "c16c3f2eed200ca6c125f27d6b4b35fa94820055ada48c881653b923310916bc"
+    },
+    {
+      "@id": "tests/test_pipeline_and_faults.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "test_pipeline_and_faults.py",
+      "contentSize": "4813",
+      "encodingFormat": "text/x-python",
+      "sha256": "c4b4495c3a63b74fefc09c7227c9a5d1fe6b1eb06e7b7fd8182d45ea16ca202d"
+    },
+    {
+      "@id": "tests/test_protocol_v2.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "test_protocol_v2.py",
+      "contentSize": "12785",
+      "encodingFormat": "text/x-python",
+      "sha256": "556d080b2338bebc2c09e2f32a65d1021095627ae302a4e67cc92eb7f4006bf5"
+    },
+    {
+      "@id": "tests/test_release_docs_consistency.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "test_release_docs_consistency.py",
+      "contentSize": "12171",
+      "encodingFormat": "text/x-python",
+      "sha256": "215f09ea7cfabfde5b781ce4c287d91c772dc774fa565a50d527ae27fe173281"
+    },
+    {
+      "@id": "tests/test_single_board_v2.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "test_single_board_v2.py",
+      "contentSize": "15242",
+      "encodingFormat": "text/x-python",
+      "sha256": "e5b3ef711a9376bd3abbe7106c39752ed7213abb01e8e12b8dba66b37bc86207"
+    },
+    {
+      "@id": "tests/test_subtle_faults.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "test_subtle_faults.py",
+      "contentSize": "7209",
+      "encodingFormat": "text/x-python",
+      "sha256": "3ab66488aa8c1040065f6a32a3c4d5fa4711ccf40c68aef04e7656e5a88b8152"
+    }
+  ]
+}

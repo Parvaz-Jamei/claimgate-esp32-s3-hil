@@ -1,134 +1,136 @@
 # claimgate-esp32-s3-hil
 
-Standalone reproducibility repository, Arduino firmware, fault-injection suites, and verification scripts for a non-clinical ESP32-S3 bare-wire PWM hardware-in-the-loop (HIL) benchmark targeting [`codontrace-genesis`](https://github.com/Parvaz-Jamei/codontrace-genesis) and [`CodonTraceSwarm`](https://github.com/Parvaz-Jamei/CodonTraceSwarm).
+Standalone reproducibility repository, Arduino firmware, fault-injection suites, statistical analyzers, and provenance metadata for a non-clinical **ESP32-S3 hardware-in-the-loop (HIL)** benchmark integrating [`codontrace-genesis`](https://github.com/Parvaz-Jamei/codontrace-genesis) and [`CodonTraceSwarm`](https://github.com/Parvaz-Jamei/CodonTraceSwarm).
 
-- **Author / Contact:** Parvaz Jamei (`parvaz.nic@gmail.com`)
-- **Zenodo DOI:** `https://doi.org/10.5281/zenodo.25585554`
-- **License:** `MIT` (see [LICENSE](LICENSE))
-- **Scope:** Non-clinical bench-level HIL benchmark only. Not a medical device, SaMD, SiMD, IVD, or clinical study.
+- **Author / Maintainer:** Parvaz Jamei ([`Parvaz-Jamei`](https://github.com/Parvaz-Jamei), `parvaz.nic@gmail.com`)
+- **ORCID:** [`0009-0002-9980-270X`](https://orcid.org/0009-0002-9980-270X)
+- **Archived Release (`v6` / `0.1.0`):** [`https://doi.org/10.5281/zenodo.25585554`](https://doi.org/10.5281/zenodo.25585554) (`v7` / `0.2.0` DOI pending)
+- **Repository License:** `MIT` (see [LICENSE](LICENSE)); see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the multi-repository licensing boundary (`codontrace-genesis` is `AGPL-3.0-or-later`; `CodonTraceSwarm` is `MIT`)
 
-## Hardware Setup
+> **Non-Regulatory Disclaimer:** Engineering methodology research only -- NOT clinical validation, FDA/CE clearance, IEC 62304/60601-1-10 compliance, or ASME V&V 40 certification.
 
-| Property | Value |
-|---|---|
-| MCU board | `ESP32-S3 CAM (N16R8)`, `QFN56 rev v0.2` (`ESP.getChipRevision() == 0` under core `2.0.17`) |
-| Memory | 16 MB Flash / 8 MB OPI PSRAM |
-| USB-UART | CH343 on `COM14` (`115200 8N1`) |
-| Analog path | **No internal DAC; no RC filter; no `analogRead()`** |
-| Wiring | Single bare jumper wire **`GPIO21 -> GPIO1`** (`INPUT_PULLDOWN`, `IRAM_ATTR` edge capture) |
-| Reserved pins | `GPIO35`, `GPIO36`, `GPIO37` untouched (Octal PSRAM) |
-| Radio | Wi-Fi disabled and not required |
+## Three Real-Silicon Verification Layers
 
-## Pinned Versions
+This repository progresses across three measured ESP32-S3-CAM (`N16R8`, `QFN56 rev v0.2`, `16 MB` flash, `8 MB` OPI PSRAM, Wi-Fi disabled) verification layers:
 
-| Component | Version / Tag | Commit | Note |
-|---|---|---|---|
-| `codontrace-genesis` | `v0.3.0b36+` (`main`) | `f81e6cf3` | ClaimGate auditor, `HashChainedJournal`, `ro-crate-metadata.json` exporter |
-| `CodonTraceSwarm` | `0.13.0` (firmware pin) | `b1cd7dd` | Linked into `build_v2` firmware (`cts/LoopbackGuard.h`, `cts/LineFrame.h`); repo HEAD `ac9190e7` (docs/CI only) |
-| Arduino ESP32 core | `esp32:esp32 2.0.17` | — | Local toolchain (`v3.x` compile/flash guards exist in source, runtime `NOT_RUN`) |
-| Protocol lock | `STUDY_PLAN.md` | SHA-256 `66b76932...247a` | Frozen pre-hardware specification |
+| Layer | Topology & Capture Engine | Immutable Dataset | Steps | Key Result |
+|---|---|---|---:|---|
+| **Stage 1 (`v6` archived + HIL v2 `single_board_pwm`)** | Single board, bare jumper `GPIO21 -> GPIO1` (`v6`) or `GPIO21 -> R_prot -> GPIO1` (`HIL v2 R1-R3`), software `CHANGE`-ISR | `v6` `data/raw/` (Zenodo `25585554`, gitignored); `data/raw_v2/single_board_pwm{,_r2,_r3}/` (`44` files) | `113,184` (`v6` incl. `864` pilot); `2,348` (`HIL v2 R1-R3`) | `0` CRC-16 errors (`86,400` framed `v6` steps); exposed `/1024` LEDC wrap and `2.44-3.42 us` software-ISR aliasing cliff |
+| **Stage 2 (`pwm_rc_ads1115`, dual-board)** | Board 1 DUT (`COM6` example) `-> R1/C1` RC filter + `ADS1115 @ 0x48` (`8x`, `860 SPS`) + `R_prot ->` Board 2 Guardian (`COM14` example), software `CHANGE`-ISR | `data/raw_v2/dual_board_pwm_rc_ads1115/` (`44` files, `4,448,076 B`) | `2,770` (`1,720` JSONL + `1,050` diag; excl. `6` bad-CRC probes) | Pooled `nonblind` `30x40`: `TP=900, FP=0, FN=0, TN=300` (session exact McNemar `30/0`, `p=1.8626e-09`); `blind` `10x40`: `TP=100, FP=0, FN=200, TN=100`; `0` CRC errors |
+| **Stage 3 / 3b (`MCPWM` dual-board)** | Zero rewiring vs Stage 2; Board 2 upgraded to dual-channel `MCPWM_UNIT_0` (`80 MHz`, `12.5 ns/tick`, `CAP0` rising + `CAP1` falling, chronological merge) and edge-anchored `MEASURE_RC_ON_CHANGE` | `data/raw_v3/dual_board_mcpwm_ads1115/` (`2` files, `2,038,880 B`) | `504` (Stage 3b) + `6` bad-CRC checks | `hmin0 = 0/20` on all `12/12` cliff cases; `m3_d1` (`0.488 us`), `m3_d5` (`2.441 us`), `m3_d1018` (`2.930 us`), `m3_d1022` (`0.977 us`) caught `20/20`; `dc1_m0` blind FP `0/3`; `cap_overflow = 0`; `d=1022->1023` jump `+6.383 mV` (`2.016` ticks) |
 
-See [VERSIONS.md](VERSIONS.md) for full provenance and `NOT_RUN` scope.
+Detailed reports: [STAGE2_DUAL_BOARD_BENCH_REPORT.md](analysis_v2/STAGE2_DUAL_BOARD_BENCH_REPORT.md), [STAGE3_MCPWM_BENCH_REPORT.md](analysis_v3/STAGE3_MCPWM_BENCH_REPORT.md), and [SINGLE_BOARD_V2_R3_BENCH_REPORT.md](analysis_v2/SINGLE_BOARD_V2_R3_BENCH_REPORT.md). Prospective locked protocols remain unmodified; see [STUDY_PLAN_v2_errata.md](STUDY_PLAN_v2_errata.md) for dated Stage 2/3 audit errata.
 
-## Live Hardware Datasets & Step Counts
+## Pinned Versions & Licensing
 
-Raw telemetry under `data/raw/` is gitignored and staged for Zenodo archiving via `src/hil_study/package_zenodo_v6.py`. Synthetic smoke runs write only to `data/sim_smoke/` (`SYNTHETIC_SIM_SMOKE_ONLY`).
+| Component | Version / Tag | Commit | License | Persistent Identifier |
+|---|---|---|---|---|
+| `claimgate-esp32-s3-hil` | `0.1.0` (`v6` baseline); `0.2.0` (`pyproject.toml`, `CITATION.cff`, `.zenodo.json`, `release_v7/`) | `27a76ae` (prior to release prep; see `VERSIONS.md`) | `MIT` | `v6`: [`10.5281/zenodo.25585554`](https://doi.org/10.5281/zenodo.25585554); `v7`: tag & DOI pending |
+| `codontrace-genesis` | `v0.3.0b36+` | `66fe4585e96467639553e1819cceb35d64dedbdf` | `AGPL-3.0-or-later` | [`10.5281/zenodo.25433064`](https://doi.org/10.5281/zenodo.25433064) |
+| `CodonTraceSwarm` | `0.14.0` (Board 2); `0.13.0` (Board 1 / Stage 1) | `50f2d86` (`0.14.0`); `b1cd7dd` (`0.13.0`) | `MIT` (`LICENSE`) | Git tags `0.14.0`, `0.13.0` |
+| Arduino ESP32 core | `esp32:esp32 2.0.17` | -- | Upstream | Local build toolchain (`v3.x` runtime `NOT_RUN`) |
 
-| Dataset | Role | Framing / Guard | Steps | CRC Errors |
-|---|---|---|---:|---:|
-| `data/raw/joint_eq_30/` | **Primary cohort** (`I_b = u_basal / (n * V_I)`) | `LineFrame` CRC-16 + `LoopbackGuard` | `25,920` | `0` |
-| `data/raw/midday_fault_eq_30/` | **Primary dynamic fault cohort** (exact `I_b`) | `LineFrame` CRC-16 + `LoopbackGuard` | `17,280` | `0` |
-| `data/raw/joint_30/` | Archived frozen-`I_b` baseline | `LineFrame` CRC-16 + `LoopbackGuard` | `25,920` | `0` |
-| `data/raw/midday_fault_30/` | Archived frozen-`I_b` dynamic fault run | `LineFrame` CRC-16 + `LoopbackGuard` | `17,280` | `0` |
-| `data/raw/live_01/` | Unframed overhead comparison baseline | Raw JSONL (CRC-off) | `25,920` | n/a |
-| `data/raw/midday_fault_01/` | Legacy 1-seed pilot (3 traces x 288) | `LineFrame` CRC-16 + `LoopbackGuard` | `864` | `0` |
+See [VERSIONS.md](VERSIONS.md) for firmware binary SHA-256 digests, locked protocol hashes, chip-revision notes, and explicit `NOT_RUN` boundaries.
 
-Exact step-count totals:
-- **Primary equilibrium-consistent cohort:** `43,200` steps (`joint_eq_30` + `midday_fault_eq_30`).
-- **CRC-16 framed campaign steps (zero CRC errors):** `86,400` steps (`112,320 - 25,920`).
-- **Five main campaign/cohort runs:** `112,320` steps (`live_01` + `joint_30` + `joint_eq_30` + `midday_fault_30` + `midday_fault_eq_30`).
-- **Including legacy pilot `midday_fault_01` (`864`):** `113,184` steps.
-- Separate auxiliary bench/fault artifacts (`joint_selftest_01/`, `joint_wdt_01/`, `joint_fault_*`, `selftest_01/`, `wdt_01/`, `hw_fault_*`, `power_check.json`, `swarm_bench_01211.json`) are excluded from the cohort counts above.
+## Quick Start (Offline, No Hardware Required)
 
-## Installation
-
-Python `>=3.11` with local sibling checkouts of `codontrace-genesis` and `CodonTraceSwarm` (override Genesis location via `CODONTRACE_SRC`):
+Python `>=3.11` and a local checkout of `codontrace-genesis` at commit `66fe4585e96467639553e1819cceb35d64dedbdf` (or `pip install -e ".[dev,serial,codontrace]"`) are required.
 
 ```powershell
+# 1. Install editable package with dev (pytest + ruff) and serial extras
 pip install -e ".[dev,serial]"
+
+# 2. Point to sibling codontrace-genesis checkout
+$env:CODONTRACE_SRC = "<path-to-codontrace-genesis>\src"
+
+# 3. Run CI lint check from repository root (mirrors .github/workflows/ci.yml)
+ruff check --no-cache `
+  src/hil_study/dual_board_v2.py `
+  src/hil_study/fault_free_frontier.py `
+  scripts/analyze_stage2_dual_board.py `
+  scripts/run_stage2_dual_board_campaign.py `
+  scripts/run_stage3_mcpwm_campaign.py `
+  scripts/run_stage3b_mcpwm_campaign.py `
+  scripts/analyze_stage3_mcpwm.py `
+  scripts/build_release_v7_manifest.py `
+  scripts/verify_release_manifest.py `
+  tests/test_dual_board_v2.py `
+  tests/test_release_docs_consistency.py
+
+# 4. Run offline unit, interop, and release-consistency tests (no live hardware)
+pytest -q tests/test_dual_board_v2.py tests/test_protocol_v2.py tests/test_lineframe_interop.py tests/test_fault_free_frontier.py tests/test_release_docs_consistency.py
+
+# 5. Verify v7 (0.2.0) release metadata, RO-Crate 1.1, SHA256SUMS & locked protocols
+python scripts/verify_release_manifest.py
+
+# 6. Verify immutable Stage 2 raw file SHA-256 checksums
+python -c "import hashlib, json, pathlib; s2=json.loads(pathlib.Path('analysis_v2/stage2_dual_board_summary.json').read_text(encoding='utf-8')); d=pathlib.Path('data/raw_v2/dual_board_pwm_rc_ads1115'); bad=[r['file'] for r in s2['source_file_manifest'] if hashlib.sha256((d/r['file']).read_bytes()).hexdigest()!=r['sha256']]; assert not bad, bad; print('Stage 2 OK:', len(s2['source_file_manifest']), 'files')"
 ```
 
-## Quick Start
+For full clean-machine setup, `arduino-cli` / `esptool` flashing, regenerating analysis JSON summaries, and live campaign commands, see [REPRODUCING.md](REPRODUCING.md). For verified wiring, multimeter metrology, and electrical safety limits, see [docs/HARDWARE_SETUP.md](docs/HARDWARE_SETUP.md).
 
-### Synthetic smoke check (no hardware)
+## Documentation Map
 
-```powershell
-python -m hil_study.run_power_check --output data/sim_smoke/power_check.json
-python -m hil_study.runner --mode sim --crc16 --output-dir data/sim_smoke/run_01
-python -m hil_study.build_bundle --run-dir data/sim_smoke/run_01
-python -m hil_study.fault_suite --bundle data/sim_smoke/run_01/claimgate_bundle.json --output data/sim_smoke/fault_suite_report.json
-python -m hil_study.heldout_faults --run-dir data/sim_smoke/run_01 --output data/sim_smoke/heldout_faults_report.json
-```
+- [REPRODUCING.md](REPRODUCING.md) -- Offline tests, manifest checks, firmware build/flash, campaign runners, troubleshooting.
+- [VERSIONS.md](VERSIONS.md) -- `v6 (0.1.0) -> v7 (0.2.0 prep)` pin matrix, firmware/protocol SHA-256s, `NOT_RUN` scope.
+- [CHANGELOG.md](CHANGELOG.md) -- Release history in Keep a Changelog `1.1.0` format.
+- [CONTRIBUTING.md](CONTRIBUTING.md) -- Locked artifacts policy, LF endings, lint/test gates, scope rules.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) -- Three-repo diagram, licensing boundary, zero-oracle-leakage contract.
+- [docs/DOI_AND_PROVENANCE.md](docs/DOI_AND_PROVENANCE.md) -- DOI lineage, RO-Crate `1.1`, notebook mirrors, ClaimGate JSON + SHA-256 contract.
+- [docs/HARDWARE_SETUP.md](docs/HARDWARE_SETUP.md) -- Wiring tables for Stages 1/2/3/3b, DMM readings, and ESP32-S3 / ADS1115 safety limits.
 
-### Live ESP32-S3 (`COM14`, `build_v2`)
-
-```powershell
-arduino-cli --config-file E:\Isi\tools\arduino-cli\arduino-cli.yaml compile `
-  --fqbn esp32:esp32:esp32s3:PSRAM=opi,FlashSize=16M,FlashMode=qio,PartitionScheme=default_8MB,CDCOnBoot=default `
-  --library E:\Isi\repos\CodonTraceSwarm `
-  --output-dir firmware\esp32s3_hil\build_v2 `
-  firmware\esp32s3_hil
-
-arduino-cli --config-file E:\Isi\tools\arduino-cli\arduino-cli.yaml upload -p COM14 `
-  --fqbn esp32:esp32:esp32s3:PSRAM=opi,FlashSize=16M,FlashMode=qio,PartitionScheme=default_8MB,CDCOnBoot=default `
-  --input-dir firmware\esp32s3_hil\build_v2
-
-python -m hil_study.equilibrium_run --port COM14 --output-dir data/raw/joint_eq_30
-python -m hil_study.v5_unified_eq --exp midday-eq-30 --port COM14 --midday-dir data/raw/midday_fault_eq_30
-python -m hil_study.v5_unified_eq --exp analyze
-```
-
-### Release staging, post-DOI upgrade, and tests
-
-```powershell
-# Build v6 dry-run inventory + RO-Crate 1.1 metadata + SHA256SUMS (no upload)
-python -m hil_study.package_zenodo_v6
-
-# Verify Grade 4 -> Grade 5 promotion after Zenodo minting (dry-run only; writes to temp dir)
-python -m hil_study.apply_zenodo_doi --doi 10.5281/zenodo.XXXXXXX --dry-run
-
-# Apply minted DOI across repo metadata and submission_v6/ (live update after Zenodo publish)
-python -m hil_study.apply_zenodo_doi --doi 10.5281/zenodo.XXXXXXX --submission-dir E:\Isi\submission_v6
-
-# Unit, interop, and raw-integrity tests
-pytest -v tests
-```
-
-## Layout
+## Repository Layout
 
 ```text
 claimgate-esp32-s3-hil/
 ├── README.md
 ├── VERSIONS.md
-├── CITATION.cff
-├── STUDY_PLAN.md                  # Frozen pre-hardware protocol
-├── pyproject.toml
+├── REPRODUCING.md
+├── CHANGELOG.md
+├── CONTRIBUTING.md
+├── .zenodo.json                   # Legacy Zenodo deposit metadata for v7 (0.2.0, license: "mit")
+├── CITATION.cff                   # CFF 1.2.0 metadata (v0.2.0; prior v6 DOI in references[])
 ├── LICENSE                        # MIT
-├── firmware/                      # esp32s3_hil/ and swarm_s3_bench/ sketches
-├── src/hil_study/
-│   ├── protocol.py, bergman.py    # Constants, RK4 ODE plant, host PD reference
-│   ├── line_frame.py, journal.py  # CRC-16/CCITT-FALSE codec, HashChainedJournal
-│   ├── runner.py, build_bundle.py # sim/serial runner, ClaimGate bundle & RO-Crate
-│   ├── equilibrium_run.py         # Exact-equilibrium joint_eq_30 driver
-│   ├── v5_unified_eq.py           # midday_fault_eq_30, audits, figures_v5 generator
-│   ├── fault_suite.py             # 16 baseline fault injections
-│   ├── heldout_faults.py          # 5 locked extra fault injections
-│   ├── package_zenodo_v6.py       # Staged inventory + RO-Crate 1.1 + SHA256SUMS
-│   └── apply_zenodo_doi.py        # Post-DOI Grade 4 -> Grade 5 updater
-├── analysis/                      # Verified summary JSON/MD and package inventories
-├── figures_v6/                    # Staged 300 DPI PNG figures (fig0..fig4)
-├── tests/                         # Unit, LineFrame interop, and raw-integrity tests
-├── data/raw/                      # Live hardware logs (gitignored; Zenodo archive)
-├── data/sim_smoke/                # Synthetic smoke outputs (gitignored)
-└── release_v6/                    # Staged RO-Crate 1.1 & SHA256SUMS (gitignored)
+├── pyproject.toml                 # Package metadata (version 0.2.0) & pinned codontrace extra
+├── STUDY_PLAN.md                  # Locked v6 pre-hardware protocol
+├── STUDY_PLAN_v2.md               # Locked v2 prospective protocol
+├── STUDY_PLAN_v2_addendum.md      # Locked v2 statistical/hardware addendum
+├── STUDY_PLAN_v2_errata.md        # Dated Stage 2/3 audit errata (2026-12-28)
+├── .github/workflows/ci.yml       # SHA-pinned Ruff & offline pytest workflow
+├── docs/
+│   ├── ARCHITECTURE.md
+│   ├── DOI_AND_PROVENANCE.md
+│   └── HARDWARE_SETUP.md
+├── firmware/
+│   ├── esp32s3_hil/               # Stage 1 v6 bare-wire firmware
+│   ├── esp32s3_hil_v2/            # HIL v2 single-board PWM firmware (bf1cdf4)
+│   ├── esp32s3_hil_v2_dual_board1/ # Frozen Board 1 DUT (87f34060...)
+│   ├── esp32s3_hil_v2_dual_board2/ # Frozen Stage 2 CHANGE-ISR Guardian (ec11abac...)
+│   ├── esp32s3_hil_v3_dual_board2_mcpwm/ # Stage 3/3b 80 MHz MCPWM Guardian
+│   └── swarm_s3_bench/            # Standalone CodonTraceSwarm bench sketch
+├── src/hil_study/                 # Host transport, ODE plant, stats, bundle/Zenodo tools
+│   ├── _platform.py               # Fail-closed codontrace-genesis loader
+│   ├── line_frame.py              # Shim -> codontrace.swarm.transport.line_frame
+│   ├── fault_free_frontier.py     # Shim + GUM/physics -> codontrace.claimgate.zero_failure
+│   ├── dual_board_v2.py           # Dual-board protocol client, metrics, simulator
+│   ├── single_board_v2.py         # Single-board v2 protocol client
+│   ├── build_bundle.py, build_bundle_v2.py # ClaimGate & RO-Crate bundle builders
+│   └── package_zenodo_v6.py, apply_zenodo_doi.py # Release staging & DOI updater
+├── scripts/
+│   ├── analyze_single_board_v2{,_r2,_r3}.py
+│   ├── run_stage2_dual_board_campaign.py, analyze_stage2_dual_board.py
+│   ├── run_stage3_mcpwm_campaign.py, run_stage3b_mcpwm_campaign.py, analyze_stage3_mcpwm.py
+│   └── build_release_v7_manifest.py, verify_release_manifest.py
+├── tests/                         # 12 pytest modules (offline unit, interop, release consistency)
+├── analysis/                      # v6 summary JSON/MD & Zenodo inventory manifests
+├── analysis_v2/                   # Single-board R1-R3 & Stage 2 reports + summaries
+├── analysis_v3/                   # Stage 3/3b MCPWM report + summary JSON
+├── figures_{joint_30,tier1,v3,v4,v5,v6}/ # Generated PNG figures
+├── data/
+│   ├── raw/                       # v6 raw logs (gitignored; archived at DOI 25585554)
+│   ├── raw_v2/                    # HIL v2 single-board R1-R3 & Stage 2 dual-board logs
+│   ├── raw_v3/                    # Stage 3 & Stage 3b MCPWM JSON logs
+│   └── sim_smoke/                 # Synthetic smoke outputs (gitignored)
+├── release_v6/                    # Local staged v6 RO-Crate 1.1 & SHA256SUMS (gitignored)
+└── release_v7/                    # v7 (0.2.0) RO-Crate 1.1, SHA256SUMS & Zenodo metadata
 ```
