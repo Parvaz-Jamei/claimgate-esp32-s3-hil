@@ -1,5 +1,7 @@
 # Stage 3 Real-Silicon Bench Report: Dual-Channel 80 MHz `MCPWM` Guardian Upgrade
 
+**Analysis status:** Stage 3 (seeds `20100`-`20502`) and Stage 3b (seeds `21100`-`21502`) are **exploratory, post-hoc bench upgrades**. Neither was preregistered in `STUDY_PLAN_v2.md` or `STUDY_PLAN_v2_addendum.md`, and Stage 3b was run after inspecting the Stage 3 v1 results. They are not preregistered confirmatory analyses.  
+
 **Author:** `parvaz-jamie`  
 **Scope disclaimer:** Engineering methodology research only — **NOT** clinical validation, FDA/CE clearance, IEC 62304/60601-1-10 compliance, or ASME V&V 40 certification.
 
@@ -100,3 +102,4 @@ Because the concave `b2` term dropped from `-2.938 mV` (Stage 2) to `-0.893 mV` 
 - Stage 3b executed targeted single-pair blocks (`504` steps + `6` CRC-16 frames) rather than re-running the full `2,770`-step Stage 2 cohort; Stage 2's archived `data/raw_v2/` dataset remains immutable and valid for all `n = 40`/`n = 30` session statistics.
 - Active `GPIO21` and `A0` voltages at `d = 1023` remain unmeasured by DMM, and the `~+17 mV / 20 ms` `S3B-D` rise transient awaits oscilloscope capture.
 - To preserve exact source-to-binary parity with the flashed `hil_dual_b2_mcpwm_v2` image (`5c8488bc...`), three non-triggering firmware follow-ups identified during code audit are deferred to a future `v3` image: (a) copying `g_high_sum_ticks`/`g_high_count` in the `cap_overflow` branch (`> 12.8 kHz`, never triggered in Stage 3b where `cap_overflow = 0`), (b) adding a sub-`1 ms` `esp_timer_get_time()` tail-spin to `delay_us_split()` to eliminate FreeRTOS 1-tick early wakeup (`adc_t_mid_us` already logs true elapsed time in `MEASURE_RC_ON_CHANGE`), and (c) checking stuck-LOW `SCL` / remaining-LOW `SDA` status in `i2c_bus_clear_um10204()` plus two minor comment cleanups (`last_edge` vs `+500 us`, `3 ms` vs `2 ms`).
+- Source-comment note: in `firmware/esp32s3_hil_v3_dual_board2_mcpwm/esp32s3_hil_v3_dual_board2_mcpwm.ino` (line 347), the comment `80 MHz / 1 = 12.5 ns/tick` is imprecise: the MCPWM capture `cap_prescale` divides the input capture signal (edges), not `APB_CLK` (ESP-IDF MCPWM capture documentation: prescale is the prescaler of the input signal; `0`/`1` means bypass). With `cap_prescale = 1u` the prescaler is bypassed, so the capture timer still ticks at `80 MHz` (`12.5 ns/tick`) and no result changes. The source file is left unmodified because its SHA-256 (`8a5686c9...`) is recorded in the `research-notebook` Stage 3 archive `SHA256SUMS.txt`.
