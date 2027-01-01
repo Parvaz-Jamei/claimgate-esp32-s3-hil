@@ -9,8 +9,6 @@ import sys
 from pathlib import Path
 from types import ModuleType
 
-DEFAULT_GENESIS_SRC = Path(r"E:\Isi\repos\codontrace-genesis\src")
-DEFAULT_SWARM_ROOT = Path(r"E:\Isi\repos\CodonTraceSwarm")
 REQUIRED_GENESIS_COMMIT = "a2461dc2b3422e59ddc57897c7e7db830d47256e"
 REQUIRED_CODONTRACE_MODULES = (
     "codontrace.swarm.transport.line_frame",
@@ -85,7 +83,7 @@ def _has_installed_extracted_codontrace() -> bool:
                         return True
     except (OSError, ValueError, TypeError):
         return False
-    # Also check editable/meta_path finders directly when not yet shadowed by DEFAULT_GENESIS_SRC.
+    # Also check editable/meta_path finders directly when installed as a wheel.
     return False
 
 
@@ -122,9 +120,7 @@ def ensure_codontrace_importable() -> tuple[str, str]:
     Returns ``(version, module_path)``. Honors ``CODONTRACE_SRC`` strictly when
     set (failing closed if the path does not exist), preserves explicit
     ``sys.path`` source trees and PEP-660 editable/wheel installs providing the
-    extracted modules, and otherwise prefers the sibling
-    ``E:\\Isi\\repos\\codontrace-genesis\\src`` checkout over any older global
-    site-packages install.
+    extracted modules, and never silently probes hardcoded developer paths.
     """
     env_src = os.environ.get("CODONTRACE_SRC")
     if env_src:
@@ -142,11 +138,12 @@ def ensure_codontrace_importable() -> tuple[str, str]:
         "codontrace" not in sys.modules
         and not _sys_path_has_extracted_modules()
         and not _has_installed_extracted_codontrace()
-        and DEFAULT_GENESIS_SRC.is_dir()
     ):
-        cand_str = str(DEFAULT_GENESIS_SRC.resolve())
-        if cand_str not in sys.path:
-            sys.path.insert(0, cand_str)
+        raise ImportError(
+            "No compatible codontrace source tree or installation found. Set CODONTRACE_SRC "
+            f"explicitly to a codontrace-genesis checkout at commit {REQUIRED_GENESIS_COMMIT[:8]} "
+            "or later (e.g., pinned 66fe4585), or install a wheel providing the extracted modules."
+        )
 
     import codontrace
 

@@ -8,7 +8,7 @@ where = ["src"]
 [project]
 name = "claimgate-esp32-s3-hil"
 version = "0.2.0"
-description = "Companion three-layer ESP32-S3 HIL verification study for ClaimGate (single-board digital baseline, dual-board RC+ADS1115 blind guardian, and dual-board 80 MHz MCPWM capture)."
+description = "Quantitative verification of fault-free (zero-failure) claims in three-layer ESP32-S3 HIL testing using ClaimGate and CodonTraceSwarm (single-board digital baseline, dual-board RC+ADS1115 fault-mode-blind guardian, and exploratory dual-board 80 MHz MCPWM capture)."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
@@ -24,7 +24,7 @@ codontrace = [
   "codontrace @ git+https://github.com/Parvaz-Jamei/codontrace-genesis.git@66fe4585e96467639553e1819cceb35d64dedbdf",
 ]
 serial = ["pyserial>=3.5,<4"]
-dev = ["pytest>=8.0", "ruff>=0.6"]
+dev = ["pytest>=8.0", "ruff>=0.6", "pyyaml>=6.0"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

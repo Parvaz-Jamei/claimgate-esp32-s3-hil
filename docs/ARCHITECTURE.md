@@ -1,6 +1,6 @@
 # System Architecture & Licensing Boundary
 
-This document describes the three-repository software architecture, hardware isolation boundary, zero-oracle-leakage contract, and multi-repository license split governing `claimgate-esp32-s3-hil`.
+This document describes the three-repository software architecture, hardware isolation boundary, no fault-mode-leakage contract, and multi-repository license split governing `claimgate-esp32-s3-hil`.
 
 > **Non-Regulatory Disclaimer:** Engineering methodology research only -- NOT clinical validation, FDA/CE clearance, IEC 62304/60601-1-10 compliance, or ASME V&V 40 certification.
 
@@ -83,9 +83,9 @@ Thin shims keep study-local code minimal:
 - `src/hil_study/line_frame.py` re-exports `crc16_ccitt_false`, `format_line_frame`, and `parse_line_frame` from `codontrace.swarm.transport.line_frame` (rejects empty payloads fail-closed).
 - `src/hil_study/fault_free_frontier.py` delegates statistical primitives (`cusum_two_sided`, zero-failure bounds, autocorrelation) to `codontrace.claimgate.zero_failure`, retaining only HIL-specific RC/ADS1115/PWM physics models tagged `SIM_PHYSICS_MODEL_NOT_BENCH`.
 
-## 4. Zero Oracle Leakage Guarantee on Board 2
+## 4. No Fault-Mode Leak Guarantee on Board 2
 
-Board 2 acts as an **independent physical observer** separated at the silicon, power-rail, and protocol layers:
+Board 2 acts as a **physically separate observer (same `ESP32-S3` architecture)** isolated at the board, power-rail, and protocol layers. Because both boards share the `ESP32-S3-CAM N16R8` silicon family, **common-mode silicon defects are not excluded**; heterogeneous guardian MCUs (`RP2040`/`STM32`) remain future work (`NOT_RUN`):
 
 - **No fault-mode channel:** Neither `MEASURE` nor `MEASURE_RC_ON_CHANGE` accepts `fault_mode`. Board 2 never receives information about whether Board 1 injected `mode=0` (clean), `mode=1` (stuck low/drop), `mode=2` (stuck high/surge), or `mode=3` (2 kHz frequency glitch).
 - **Blind vs. non-blind modes:** Passing `expected_x100 = -1` runs Board 2 strictly blind (waveform frequency, pulse/notch duration, and integrity checks only). Passing commanded `expected_x100 >= 0` tests non-blind expected-vs-delivered duty verification while still hiding `fault_mode`.
@@ -99,4 +99,4 @@ Every campaign artifact emitted by `build_bundle.py` / `build_bundle_v2.py` bind
 1. **Frozen protocol digest** (`STUDY_PLAN*.md` SHA-256) and **firmware image digest** (`firmware_sha256` reported by `HELLO`).
 2. **Immutable raw log digests** (per-file SHA-256 in `source_file_manifest` / `SHA256SUMS` and `CRC-16/CCITT-FALSE` framing counters).
 3. **Explicit status tagging** separating `BENCH_EXECUTED` silicon records from `SIM_PHYSICS_MODEL_NOT_BENCH` or `SYNTHETIC_SIM_SMOKE_ONLY` artifacts.
-4. **Honest claim ceiling:** Claims remain bounded by measured unit replication (`n = 1` physical board pair gives `95.00%` Clopper-Pearson upper bound regardless of step count) and disclosed blind zones; regulatory flags (`fda_cleared`, `ce_marked`, `iec_62304_certified`, `asme_vv40_passed`) remain blocked.
+4. **Honest claim ceiling:** Claims remain bounded by measured unit replication (`n = 1` physical board pair gives `95.0000%` Clopper-Pearson upper bound regardless of step count -- `381.0x` looser than Stage 2 `non_blind` all-step dependent `0/1,200 = 0.2493%` [`900` faulted + `300` clean `mode=0`; faulted-only `0/900 = 0.3323%`, `285.9x`], and `507.9x` looser than Stage 1 pooled all-step dependent `0/1,600 = 0.1871%` [`1,200` faulted + `400` clean `mode=0`; faulted-only `0/1,200 = 0.2493%`, `381.0x`]) and disclosed blind zones; regulatory flags (`fda_cleared`, `ce_marked`, `iec_62304_certified`, `asme_vv40_passed`) remain blocked.

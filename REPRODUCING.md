@@ -24,7 +24,7 @@ pip install -e ".[dev,serial]"
 $env:CODONTRACE_SRC = (Resolve-Path ..\codontrace-genesis\src).Path
 ```
 
-Note: `pyproject.toml` includes `pytest>=8.0` and `ruff>=0.6` in the `dev` extra, so no separate `ruff` install is needed. (GitHub Actions CI additionally installs `pandas` in its environment step.) Alternatively, install `codontrace-genesis` directly via the optional extra in `pyproject.toml`:
+Note: `pyproject.toml` includes `pytest>=8.0`, `ruff>=0.6`, and `pyyaml>=6.0` in the `dev` extra, so no separate `ruff` or `pyyaml` install is needed (unused `pandas` is not required by repository code). Alternatively, install `codontrace-genesis` directly via the optional extra in `pyproject.toml`:
 
 ```powershell
 pip install -e ".[dev,serial,codontrace]"
@@ -56,17 +56,19 @@ ruff check --no-cache `
 # Core offline unit, interop & release-consistency suite (matches CI)
 pytest -q tests/test_dual_board_v2.py tests/test_protocol_v2.py tests/test_lineframe_interop.py tests/test_fault_free_frontier.py tests/test_release_docs_consistency.py
 
-# Full offline pytest suite (12 modules, incl. release docs consistency)
-pytest -v tests
+# Full offline pytest suite (legacy v6 30-seed test is marked strict xfail below)
+pytest -q tests
 ```
+
+Note on the `@pytest.mark.xfail(strict=True)` legacy test `test_pipeline_and_faults.py::test_full_30seed_sim_smoke_bundle_faults_and_figures` (excluded from fast CI, `~139 s` profiled runtime): `execute_campaign` (`13.84 s`), `build_and_audit` (`23.40 s`, `level=4` / `replicated_effect`), `heldout_faults` (`16.07 s`, `5/5` pass), and `figures` (`7.22 s`) all pass. `fault_suite` (`78.83 s`, `14/16` pass) fails on two pre-existing legacy assertions -- `stat_subthreshold_seeds` and `stat_pseudoreplication`: both expected warnings fire (`underpowered_for_declared_effect` and `pseudoreplicated_rows_do_not_carry_the_interval`), but current `codontrace-genesis` returns the stricter `grade=1` while legacy `src/hil_study/fault_suite.py` asserts `grade==3`. `src/hil_study/fault_suite.py` is kept untouched to preserve `v6` parity; `strict=True` ensures pytest exits non-zero if behavior unexpectedly flips.
 
 ### Verify release manifest, immutable raw file checksums, and locked protocols
 
 ```powershell
-# Rebuild release_v7/ deterministically (including root docs and docs/)
-python scripts/build_release_v7_manifest.py --include-root-docs
+# Rebuild repo-root ro-crate-metadata.json and release_v7/ deterministically (defaults to including root docs and docs/)
+python scripts/build_release_v7_manifest.py
 
-# Fail-closed validator for .zenodo.json, CITATION.cff, release_v7/ RO-Crate 1.1, SHA256SUMS, and pins
+# Fail-closed validator for .zenodo.json, CITATION.cff, repo-root ro-crate-metadata.json (RO-Crate 1.1), release_v7/ SHA256SUMS, and pins
 python scripts/verify_release_manifest.py
 
 # Verify Stage 2 (44 immutable files) against analysis_v2/stage2_dual_board_summary.json
@@ -209,7 +211,7 @@ python scripts/run_stage3b_mcpwm_campaign.py
 | PowerShell syntax error on `&&` | Windows PowerShell `5.1` does not support `&&` chaining | Use `;` or separate lines (or PowerShell `7+`). |
 | `ruff` flags local imports differently from CI | Running `ruff` from a subdirectory instead of repository root breaks first-party discovery | Always invoke `ruff check --no-cache ...` from the `claimgate-esp32-s3-hil` root. |
 | Timeout or garbled banner right after opening serial port | `CH343` USB-UART resets or settles after `120 ms` RTS pulse | Wait **`2.0 s`** (`BOOT_WAIT_S = 2.0`) after pulsing RTS before sending `HELLO`. |
-| Unexpected `+3.4 mV` jump between `d=1022` and `d=1023` | `arduino-esp32 2.0.17` (`esp32-hal-ledc.c:90-94`) silently promotes `duty == 1023` to `1024` (`100%` HIGH) | Reference `d=0..1022` as `d/1024` and `d=1023` as `1.0` (`1024/1024`). See [STUDY_PLAN_v2_errata.md](STUDY_PLAN_v2_errata.md). |
+| Unexpected `+6.35 to +6.38 mV` jump between `d=1022` and `d=1023` (`+3.28 to +3.40 mV` above ideal `1023/1024`) | `arduino-esp32 2.0.17` (`esp32-hal-ledc.c:90-94`) silently promotes `duty == 1023` to `1024` (`100%` HIGH); measured jumps are `+6.3467 mV` (`2.0039` ticks, Stage 3 v1) and `+6.3833 mV` (`2.0156` ticks, Stage 3b v2) | Reference `d=0..1022` as `d/1024` and `d=1023` as `1.0` (`1024/1024`). See [STUDY_PLAN_v2_errata.md](STUDY_PLAN_v2_errata.md). |
 | `ImportError: Split-brain codontrace import detected` | Multiple `codontrace` installs on `sys.path` | Set `CODONTRACE_SRC` explicitly to a single `codontrace-genesis/src` checkout at `66fe4585`+. |
 | `ESP.getChipRevision()` returns `0` while `esptool` reports `v0.2` | Core `2.0.17` truncates minor silicon revision | Expected; record both `chip_rev: 0` and `esptool rev v0.2` verbatim. |
 | I2C `ADS1115` fails when OV2640 camera is attached | `GPIO47` conflicts with camera DVP `D1` | Remove OV2640 or compile with `-DHIL_I2C_SCL_PIN=13`. |

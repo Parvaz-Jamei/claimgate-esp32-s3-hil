@@ -1,4 +1,4 @@
-"""Pytest bootstrap: expose local src/ and codontrace-genesis v0.3.0b36 checkout."""
+"""Pytest bootstrap: expose local src/ and codontrace-genesis v0.3.0b36 / v0.3.0b37 (pinned 66fe4585) checkout."""
 
 from __future__ import annotations
 

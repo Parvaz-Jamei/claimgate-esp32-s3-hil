@@ -1,4 +1,9 @@
-"""Post-DOI one-command updater promoting joint_eq_30 ClaimGate audit from Grade 4 to Grade 5.
+"""LEGACY v6-ONLY CLI — Post-DOI updater promoting joint_eq_30 from Grade 4 to Grade 5.
+
+Targets ``release_v6/`` and ``E:\\Isi\\submission_v6`` only; for ``v7 (0.2.0)`` follow
+``release_v7/ZENODO_RELEASE_CHECKLIST.md`` instead (do NOT expect this CLI to patch
+``release_v7/ZENODO_V7_METADATA.json``, ``.zenodo.json``, or repo-root ``ro-crate-metadata.json``).
+Its ``_patch_rocrate()`` helper is flat-graph safe for RO-Crate 1.1 ``@graph`` inputs.
 
 Validates DOI syntax, re-runs codontrace.claimgate.audit_bundle and audit_biomedical_study
 on a copy of joint_eq_30/claimgate_bundle.json (never modifying data/raw/), confirms
@@ -160,29 +165,73 @@ def _patch_citation_cff(text: str, doi: str, github_url: str) -> str:
 def _patch_rocrate(data: dict[str, Any], doi: str, github_url: str, new_digest: str) -> dict[str, Any]:
     patched = copy.deepcopy(data)
     doi_url = f"https://doi.org/{doi}"
-    for node in patched.get("@graph", []):
-        if node.get("@id") == "./":
-            node["identifier"] = doi_url
-            node["codeRepository"] = github_url
-            props = node.setdefault("additionalProperty", [])
-            updated_names: set[str] = set()
-            for prop in props:
-                name = prop.get("name")
-                if name == "achieved_claim_level":
-                    prop["value"] = 5
-                    updated_names.add(name)
-                elif name == "doi_status":
-                    prop["value"] = "MINTED"
-                    updated_names.add(name)
-                elif name == "clinical_pclc_risk3_met":
-                    prop["value"] = False
-                    updated_names.add(name)
-            for name, val in (
-                ("doi", doi),
-                ("claim_audit_report_digest_grade5", new_digest),
-            ):
-                if name not in updated_names:
-                    props.append({"@type": "PropertyValue", "name": name, "value": val})
+    graph = patched.get("@graph", [])
+    by_id: dict[str, dict[str, Any]] = {
+        item["@id"]: item
+        for item in graph
+        if isinstance(item, dict) and isinstance(item.get("@id"), str)
+    }
+    new_flat_nodes: list[dict[str, Any]] = []
+    for node in graph:
+        if not isinstance(node, dict) or node.get("@id") != "./":
+            continue
+        node["identifier"] = doi_url
+        node["codeRepository"] = github_url
+        props = node.setdefault("additionalProperty", [])
+        updated_names: set[str] = set()
+        for prop in props:
+            if not isinstance(prop, dict):
+                continue
+            target = (
+                by_id.get(prop["@id"])
+                if len(prop) == 1 and isinstance(prop.get("@id"), str)
+                else prop
+            )
+            if not isinstance(target, dict):
+                continue
+            name = target.get("name")
+            if name == "achieved_claim_level":
+                target["value"] = 5
+                updated_names.add(name)
+            elif name == "doi_status":
+                target["value"] = "MINTED"
+                updated_names.add(name)
+            elif name == "clinical_pclc_risk3_met":
+                target["value"] = False
+                updated_names.add(name)
+            elif name == "doi":
+                target["value"] = doi
+                updated_names.add(name)
+            elif name == "claim_audit_report_digest_grade5":
+                target["value"] = new_digest
+                updated_names.add(name)
+        for name, val in (
+            ("doi", doi),
+            ("claim_audit_report_digest_grade5", new_digest),
+        ):
+            if name not in updated_names:
+                prop_id = f"#prop-root-{name.replace('_', '-')}"
+                existing = by_id.get(prop_id)
+                if existing is not None and existing.get("name") == name:
+                    existing["value"] = val
+                else:
+                    if existing is not None:
+                        suffix = 2
+                        while f"{prop_id}-{suffix}" in by_id:
+                            suffix += 1
+                        prop_id = f"{prop_id}-{suffix}"
+                    flat_node: dict[str, Any] = {
+                        "@id": prop_id,
+                        "@type": "PropertyValue",
+                        "name": name,
+                        "value": val,
+                    }
+                    by_id[prop_id] = flat_node
+                    new_flat_nodes.append(flat_node)
+                ref_obj = {"@id": prop_id}
+                if ref_obj not in props:
+                    props.append(ref_obj)
+    graph.extend(new_flat_nodes)
     return patched
 
 

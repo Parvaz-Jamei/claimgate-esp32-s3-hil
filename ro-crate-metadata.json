@@ -20,9 +20,9 @@
       "@id": "./",
       "@type": "Dataset",
       "name": "claimgate-esp32-s3-hil v7 (0.2.0) release metadata crate",
-      "description": "Engineering methodology research only -- NOT clinical validation, FDA/CE clearance, IEC 62304/60601-1-10 compliance, or ASME V&V 40 certification. Companion HIL benchmark covering Stage 1 single-board PWM loopback (44 raw files, 2,348 STEP records), Stage 2 dual-board RC + ADS1115 with software CHANGE-ISR capture (44 raw files, 2,770 STEP records), Stage 3 v1 dual-channel 80 MHz MCPWM capture (100.52 s raw JSON), and Stage 3b v2 chronological per-channel MCPWM capture with unclipped hardware-edge-anchored RC timing (104.68 s raw JSON, 504 steps plus 6 CRC-16 bad-frame probes). Version 0.2.0 Zenodo DOI is pending minting.",
+      "description": "Engineering methodology research only -- NOT clinical validation, FDA/CE clearance, IEC 62304/60601-1-10 compliance, or ASME V&V 40 certification. Companion software and immutable evidence package (release v7 / version 0.2.0) for quantitative verification of fault-free (zero-failure) claims in medical hardware-in-the-loop (HIL) testing using ClaimGate, CodonTraceSwarm, and a SHA-256 machine-auditable evidence contract, motivated by a companion retrospective audit of reporting gaps in closed-loop validation literature. One-sided 95% Clopper-Pearson upper bounds (0 observed failures; 25% of sweep steps are clean mode=0 controls) depend sharply on the aggregation unit: Stage 1 pooled dependent steps 0/1,600 = 0.1871% (507.9x tighter than the physical board-pair level) include 400 clean mode=0 steps, with faulted-only 0/1,200 = 0.2493% (381.0x); Stage 2 non_blind dependent steps 0/1,200 = 0.2493% (381.0x) include 300 clean mode=0 steps, with faulted-only 0/900 = 0.3323% (285.9x); the independent physical board-pair level (n = 1, 0/1) remains 95.0000% (1.0x). All runs use a single same-architecture board pair (ESP32-S3-CAM N16R8; common-mode silicon defects not excluded). Stage 1 single-board PWM verification (44 raw files, 2,348 STEP records) and Stage 2 dual-board RC + ADS1115 verification with software CHANGE-ISR capture (44 raw files, 2,770 STEP records) execute under locked prospective protocols (STUDY_PLAN.md, STUDY_PLAN_v2.md, STUDY_PLAN_v2_addendum.md, unmodified). Stage 3 v1 dual-channel 80 MHz MCPWM capture (100.52 s raw JSON) and Stage 3b v2 chronological per-channel MCPWM capture with unclipped hardware-edge-anchored RC timing (104.68 s raw JSON, 504 steps plus 6 CRC-16 bad-frame probes) are exploratory, post-hoc (outside locally locked protocols STUDY_PLAN_v2.md and STUDY_PLAN_v2_addendum.md). All raw logs are immutable BENCH_EXECUTED outputs with zero Wi-Fi transport. Version 0.2.0 Zenodo DOI is pending minting; Concept DOI 10.5281/zenodo.25585553 currently resolves to prior v6 (0.1.0) dataset archive 10.5281/zenodo.25585554.",
       "version": "0.2.0",
-      "datePublished": "2026-12-29",
+      "datePublished": "2026-12-31",
       "license": {
         "@id": "https://opensource.org/licenses/MIT"
       },
@@ -39,7 +39,11 @@
         "fault-injection",
         "reproducibility",
         "ro-crate",
-        "non-clinical"
+        "non-clinical",
+        "evidence-auditing",
+        "zero-failure-claims",
+        "aggregation-unit",
+        "clopper-pearson"
       ],
       "isBasedOn": {
         "@id": "https://doi.org/10.5281/zenodo.25585554"
@@ -50,6 +54,12 @@
         },
         {
           "@id": "https://github.com/Parvaz-Jamei/codontrace-genesis/tree/66fe4585e96467639553e1819cceb35d64dedbdf"
+        },
+        {
+          "@id": "https://doi.org/10.5281/zenodo.25818985"
+        },
+        {
+          "@id": "https://doi.org/10.5281/zenodo.25490517"
         },
         {
           "@id": "https://doi.org/10.5281/zenodo.25433064"
@@ -99,10 +109,19 @@
           "@id": "LICENSE"
         },
         {
+          "@id": "LICENSES/CC0-1.0.txt"
+        },
+        {
+          "@id": "LICENSES/MIT.txt"
+        },
+        {
           "@id": "README.md"
         },
         {
           "@id": "REPRODUCING.md"
+        },
+        {
+          "@id": "REUSE.toml"
         },
         {
           "@id": "STUDY_PLAN.md"
@@ -148,6 +167,9 @@
         },
         {
           "@id": "analysis_v3/stage3_mcpwm_summary.json"
+        },
+        {
+          "@id": "constraints.txt"
         },
         {
           "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_blind50_rep01_40steps.jsonl"
@@ -423,6 +445,9 @@
           "@id": "docs/ARCHITECTURE.md"
         },
         {
+          "@id": "docs/DATA_DICTIONARY.md"
+        },
+        {
           "@id": "docs/DOI_AND_PROVENANCE.md"
         },
         {
@@ -484,6 +509,9 @@
         },
         {
           "@id": "scripts/build_release_v7_manifest.py"
+        },
+        {
+          "@id": "scripts/reproduce_offline.py"
         },
         {
           "@id": "scripts/run_stage2_dual_board_campaign.py"
@@ -635,74 +663,67 @@
       ],
       "additionalProperty": [
         {
-          "@type": "PropertyValue",
-          "name": "doi_status",
-          "value": "PENDING_MINTING"
+          "@id": "#prop-root-doi-status"
         },
         {
-          "@type": "PropertyValue",
-          "name": "prior_version_doi",
-          "value": "10.5281/zenodo.25585554"
+          "@id": "#prop-root-concept-doi-existing"
         },
         {
-          "@type": "PropertyValue",
-          "name": "base_head_commit",
-          "value": "4095f9c6d616fbace1f9a30fbf8a0d3e98c6a5bd"
+          "@id": "#prop-root-prior-version-doi"
         },
         {
-          "@type": "PropertyValue",
-          "name": "codontrace_genesis_commit",
-          "value": "66fe4585e96467639553e1819cceb35d64dedbdf"
+          "@id": "#prop-root-prior-version-resource-type"
         },
         {
-          "@type": "PropertyValue",
-          "name": "codontrace_genesis_license",
-          "value": "AGPL-3.0-or-later"
+          "@id": "#prop-root-stage3-protocol-status"
         },
         {
-          "@type": "PropertyValue",
-          "name": "codontrace_genesis_joss_doi",
-          "value": "10.5281/zenodo.25433064"
+          "@id": "#prop-root-base-head-commit"
         },
         {
-          "@type": "PropertyValue",
-          "name": "codontrace_swarm_014_commit",
-          "value": "50f2d860f0e40da880b49d7bb7639e069d68b219"
+          "@id": "#prop-root-codontrace-genesis-commit"
         },
         {
-          "@type": "PropertyValue",
-          "name": "codontrace_swarm_013_commit",
-          "value": "b1cd7dde492ac2a53a9c9bb42c33007b394e5551"
+          "@id": "#prop-root-codontrace-genesis-license"
         },
         {
-          "@type": "PropertyValue",
-          "name": "study_plan_v1_sha256",
-          "value": "66b769321127cf8753b3049a5d385a706dff79017a885651948045fe9202247a"
+          "@id": "#prop-root-codontrace-genesis-concept-doi"
         },
         {
-          "@type": "PropertyValue",
-          "name": "study_plan_v2_sha256",
-          "value": "541457f170a683785a87f5b119a727c266fe9186a5862a7ed70b1487055a58e3"
+          "@id": "#prop-root-codontrace-genesis-v030b37-doi"
         },
         {
-          "@type": "PropertyValue",
-          "name": "study_plan_v2_addendum_sha256",
-          "value": "d0cd1c27b7f6f6385eece1017dad405304e84ed9994b458bdfabe69efb3ed15f"
+          "@id": "#prop-root-codontrace-genesis-v030b37-commit"
         },
         {
-          "@type": "PropertyValue",
-          "name": "scope_disclaimer",
-          "value": "Engineering methodology research only -- NOT clinical validation, FDA/CE clearance, IEC 62304/60601-1-10 compliance, or ASME V&V 40 certification."
+          "@id": "#prop-root-codontrace-genesis-v030b36-doi"
         },
         {
-          "@type": "PropertyValue",
-          "name": "regulatory_status",
-          "value": "NOT_CLINICAL_NOT_CERTIFIED"
+          "@id": "#prop-root-codontrace-genesis-earlier-archive-doi"
         },
         {
-          "@type": "PropertyValue",
-          "name": "license_separation_note",
-          "value": "Study repository and CodonTraceSwarm are MIT; codontrace-genesis dependency is AGPL-3.0-or-later."
+          "@id": "#prop-root-codontrace-swarm-014-commit"
+        },
+        {
+          "@id": "#prop-root-codontrace-swarm-013-commit"
+        },
+        {
+          "@id": "#prop-root-study-plan-v1-sha256"
+        },
+        {
+          "@id": "#prop-root-study-plan-v2-sha256"
+        },
+        {
+          "@id": "#prop-root-study-plan-v2-addendum-sha256"
+        },
+        {
+          "@id": "#prop-root-scope-disclaimer"
+        },
+        {
+          "@id": "#prop-root-regulatory-status"
+        },
+        {
+          "@id": "#prop-root-license-separation-note"
         }
       ]
     },
@@ -733,23 +754,30 @@
       "givenName": "Parvaz",
       "familyName": "Jamei",
       "email": "parvaz.nic@gmail.com",
+      "affiliation": {
+        "@id": "#org-independent-researcher-mashhad"
+      },
       "identifier": "https://orcid.org/0009-0002-9980-270X"
     },
     {
       "@id": "https://doi.org/10.5281/zenodo.25585554",
-      "@type": "SoftwareSourceCode",
+      "@type": "CreativeWork",
       "name": "claimgate-esp32-s3-hil v6 (0.1.0)",
       "version": "0.1.0",
       "identifier": "https://doi.org/10.5281/zenodo.25585554",
       "url": "https://doi.org/10.5281/zenodo.25585554",
-      "codeRepository": "https://github.com/Parvaz-Jamei/claimgate-esp32-s3-hil",
       "license": {
         "@id": "https://opensource.org/licenses/MIT"
       },
       "author": {
         "@id": "https://orcid.org/0009-0002-9980-270X"
       },
-      "description": "Prior archived v6 (0.1.0) Zenodo snapshot."
+      "description": "Prior archived v6 (0.1.0) Zenodo dataset snapshot (Concept DOI 10.5281/zenodo.25585553; Zenodo resource type: Dataset). Referenced via isBasedOn as a contextual predecessor rather than contained in hasPart (per RO-Crate 1.1).",
+      "additionalProperty": [
+        {
+          "@id": "#prop-zenodo-25585554-zenodo-resource-type"
+        }
+      ]
     },
     {
       "@id": "https://github.com/Parvaz-Jamei/claimgate-esp32-s3-hil#v0.2.0",
@@ -770,22 +798,18 @@
       "description": "Companion ESP32-S3 HIL benchmark repository at Source HEAD 4095f9c6d616fbace1f9a30fbf8a0d3e98c6a5bd prior to release metadata commit.",
       "additionalProperty": [
         {
-          "@type": "PropertyValue",
-          "name": "base_head_commit",
-          "value": "4095f9c6d616fbace1f9a30fbf8a0d3e98c6a5bd"
+          "@id": "#prop-claimgate-esp32-s3-hil-v0-2-0-base-head-commit"
         },
         {
-          "@type": "PropertyValue",
-          "name": "doi_status",
-          "value": "PENDING_MINTING"
+          "@id": "#prop-claimgate-esp32-s3-hil-v0-2-0-doi-status"
         }
       ]
     },
     {
       "@id": "https://github.com/Parvaz-Jamei/codontrace-genesis/tree/66fe4585e96467639553e1819cceb35d64dedbdf",
       "@type": "SoftwareSourceCode",
-      "name": "codontrace-genesis",
-      "version": "0.3.0b36",
+      "name": "codontrace-genesis (pinned execution commit)",
+      "version": "66fe4585e96467639553e1819cceb35d64dedbdf",
       "codeRepository": "https://github.com/Parvaz-Jamei/codontrace-genesis",
       "url": "https://github.com/Parvaz-Jamei/codontrace-genesis/tree/66fe4585e96467639553e1819cceb35d64dedbdf",
       "programmingLanguage": "Python",
@@ -795,24 +819,70 @@
       "author": {
         "@id": "https://orcid.org/0009-0002-9980-270X"
       },
-      "description": "Pinned analysis and ClaimGate dependency at commit 66fe4585e96467639553e1819cceb35d64dedbdf.",
+      "description": "Pinned analysis and ClaimGate execution commit 66fe4585e96467639553e1819cceb35d64dedbdf (ancestor of release v0.3.0b37, tag f72c9e9e7794328a9d7de752945efc405b9132c3, DOI 10.5281/zenodo.25818985, ahead_by=15/behind_by=0 with zero changes to zero_failure/line_frame/auditor/cusum).",
       "additionalProperty": [
         {
-          "@type": "PropertyValue",
-          "name": "git_commit",
-          "value": "66fe4585e96467639553e1819cceb35d64dedbdf"
+          "@id": "#prop-66fe4585e96467639553e1819cceb35d64dedbdf-git-commit"
         },
         {
-          "@type": "PropertyValue",
-          "name": "spdx_license",
-          "value": "AGPL-3.0-or-later"
+          "@id": "#prop-66fe4585e96467639553e1819cceb35d64dedbdf-included-in-release"
+        },
+        {
+          "@id": "#prop-66fe4585e96467639553e1819cceb35d64dedbdf-spdx-license"
+        }
+      ]
+    },
+    {
+      "@id": "https://doi.org/10.5281/zenodo.25818985",
+      "@type": "SoftwareSourceCode",
+      "name": "codontrace-genesis v0.3.0b37 software release",
+      "version": "0.3.0b37",
+      "identifier": "https://doi.org/10.5281/zenodo.25818985",
+      "url": "https://doi.org/10.5281/zenodo.25818985",
+      "codeRepository": "https://github.com/Parvaz-Jamei/codontrace-genesis",
+      "programmingLanguage": "Python",
+      "license": {
+        "@id": "https://www.gnu.org/licenses/agpl-3.0.html"
+      },
+      "author": {
+        "@id": "https://orcid.org/0009-0002-9980-270X"
+      },
+      "description": "Archived v0.3.0b37 software release (tag f72c9e9e7794328a9d7de752945efc405b9132c3, PR #171, Concept DOI 10.5281/zenodo.20336664; contains pinned execution commit 66fe4585e96467639553e1819cceb35d64dedbdf as an ancestor).",
+      "additionalProperty": [
+        {
+          "@id": "#prop-zenodo-25818985-git-commit"
+        },
+        {
+          "@id": "#prop-zenodo-25818985-spdx-license"
+        }
+      ]
+    },
+    {
+      "@id": "https://doi.org/10.5281/zenodo.25490517",
+      "@type": "SoftwareSourceCode",
+      "name": "codontrace-genesis v0.3.0b36 software release (historical)",
+      "version": "0.3.0b36",
+      "identifier": "https://doi.org/10.5281/zenodo.25490517",
+      "url": "https://doi.org/10.5281/zenodo.25490517",
+      "codeRepository": "https://github.com/Parvaz-Jamei/codontrace-genesis",
+      "programmingLanguage": "Python",
+      "license": {
+        "@id": "https://www.gnu.org/licenses/agpl-3.0.html"
+      },
+      "author": {
+        "@id": "https://orcid.org/0009-0002-9980-270X"
+      },
+      "description": "Historical v0.3.0b36 software release (Concept DOI 10.5281/zenodo.20336664; superseded by v0.3.0b37 10.5281/zenodo.25818985).",
+      "additionalProperty": [
+        {
+          "@id": "#prop-zenodo-25490517-spdx-license"
         }
       ]
     },
     {
       "@id": "https://doi.org/10.5281/zenodo.25433064",
       "@type": "SoftwareSourceCode",
-      "name": "codontrace-genesis JOSS review archive",
+      "name": "codontrace-genesis v0.3.0b35 software archive",
       "identifier": "https://doi.org/10.5281/zenodo.25433064",
       "url": "https://doi.org/10.5281/zenodo.25433064",
       "codeRepository": "https://github.com/Parvaz-Jamei/codontrace-genesis",
@@ -822,7 +892,7 @@
       "author": {
         "@id": "https://orcid.org/0009-0002-9980-270X"
       },
-      "description": "Earlier JOSS review archive DOI; study CI pins newer commit 66fe4585e96467639553e1819cceb35d64dedbdf."
+      "description": "Earlier v0.3.0b35 software archive DOI (Concept DOI 10.5281/zenodo.20336664; historical v0.3.0b36 is 10.5281/zenodo.25490517; v0.3.0b37 is 10.5281/zenodo.25818985); study CI pins execution commit 66fe4585e96467639553e1819cceb35d64dedbdf (now included in v0.3.0b37, tag f72c9e9e7794328a9d7de752945efc405b9132c3)."
     },
     {
       "@id": "https://github.com/Parvaz-Jamei/CodonTraceSwarm/tree/50f2d860f0e40da880b49d7bb7639e069d68b219",
@@ -841,9 +911,7 @@
       "description": "Guardian Board 2 firmware dependency (Stage 2, Stage 3 v1, Stage 3b v2).",
       "additionalProperty": [
         {
-          "@type": "PropertyValue",
-          "name": "git_commit",
-          "value": "50f2d860f0e40da880b49d7bb7639e069d68b219"
+          "@id": "#prop-50f2d860f0e40da880b49d7bb7639e069d68b219-git-commit"
         }
       ]
     },
@@ -864,9 +932,7 @@
       "description": "Controller Board 1 (frozen) and Stage 1 single-board firmware dependency.",
       "additionalProperty": [
         {
-          "@type": "PropertyValue",
-          "name": "git_commit",
-          "value": "b1cd7dde492ac2a53a9c9bb42c33007b394e5551"
+          "@id": "#prop-b1cd7dde492ac2a53a9c9bb42c33007b394e5551-git-commit"
         }
       ]
     },
@@ -888,19 +954,13 @@
       },
       "additionalProperty": [
         {
-          "@type": "PropertyValue",
-          "name": "source_path",
-          "value": "firmware/esp32s3_hil_v2_dual_board1/esp32s3_hil_v2_dual_board1.ino"
+          "@id": "#prop-firmware-board1-hil-dual-b1-v1-source-path"
         },
         {
-          "@type": "PropertyValue",
-          "name": "board_mac",
-          "value": "fc:01:2c:d2:08:44"
+          "@id": "#prop-firmware-board1-hil-dual-b1-v1-board-mac"
         },
         {
-          "@type": "PropertyValue",
-          "name": "firmware_binary_sha256",
-          "value": "87f34060d08d8e838190b2a835be605c4b17e64cade00da94cb9407e14c4464b"
+          "@id": "#prop-firmware-board1-hil-dual-b1-v1-firmware-binary-sha256"
         }
       ]
     },
@@ -922,19 +982,13 @@
       },
       "additionalProperty": [
         {
-          "@type": "PropertyValue",
-          "name": "source_path",
-          "value": "firmware/esp32s3_hil_v2_dual_board2/esp32s3_hil_v2_dual_board2.ino"
+          "@id": "#prop-firmware-board2-hil-dual-b2-v1-source-path"
         },
         {
-          "@type": "PropertyValue",
-          "name": "board_mac",
-          "value": "fc:01:2c:d2:2d:98"
+          "@id": "#prop-firmware-board2-hil-dual-b2-v1-board-mac"
         },
         {
-          "@type": "PropertyValue",
-          "name": "firmware_binary_sha256",
-          "value": "ec11abacebfb798823dd0de23bce9eede0802dd540d944d6c2e936d4c09eb911"
+          "@id": "#prop-firmware-board2-hil-dual-b2-v1-firmware-binary-sha256"
         }
       ]
     },
@@ -956,19 +1010,13 @@
       },
       "additionalProperty": [
         {
-          "@type": "PropertyValue",
-          "name": "source_path",
-          "value": "firmware/esp32s3_hil_v3_dual_board2_mcpwm/esp32s3_hil_v3_dual_board2_mcpwm.ino"
+          "@id": "#prop-firmware-board2-hil-dual-b2-mcpwm-v1-source-path"
         },
         {
-          "@type": "PropertyValue",
-          "name": "board_mac",
-          "value": "fc:01:2c:d2:2d:98"
+          "@id": "#prop-firmware-board2-hil-dual-b2-mcpwm-v1-board-mac"
         },
         {
-          "@type": "PropertyValue",
-          "name": "firmware_binary_sha256",
-          "value": "8897b04c4e8c0abe0a42bffad489bac3b47786fe8292d1ba59f009bb2f3b50b0"
+          "@id": "#prop-firmware-board2-hil-dual-b2-mcpwm-v1-firmware-binary-sha256"
         }
       ]
     },
@@ -990,19 +1038,13 @@
       },
       "additionalProperty": [
         {
-          "@type": "PropertyValue",
-          "name": "source_path",
-          "value": "firmware/esp32s3_hil_v3_dual_board2_mcpwm/esp32s3_hil_v3_dual_board2_mcpwm.ino"
+          "@id": "#prop-firmware-board2-hil-dual-b2-mcpwm-v2-source-path"
         },
         {
-          "@type": "PropertyValue",
-          "name": "board_mac",
-          "value": "fc:01:2c:d2:2d:98"
+          "@id": "#prop-firmware-board2-hil-dual-b2-mcpwm-v2-board-mac"
         },
         {
-          "@type": "PropertyValue",
-          "name": "firmware_binary_sha256",
-          "value": "5c8488bcae5990fa7035dacab8b1e95c76e558705db5f64a8e453263287b6616"
+          "@id": "#prop-firmware-board2-hil-dual-b2-mcpwm-v2-firmware-binary-sha256"
         }
       ]
     },
@@ -1467,8 +1509,8 @@
     {
       "@id": "#action-stage3-dual-board-mcpwm-v1",
       "@type": "CreateAction",
-      "name": "Stage 3 v1: Dual-channel 80 MHz MCPWM hardware capture upgrade",
-      "description": "Initial MCPWM capture campaign (100.52 s raw JSON) documenting CAP0-before-CAP1 ISR dispatch inversion and host serialization clipping.",
+      "name": "Stage 3 v1 (exploratory): Dual-channel 80 MHz MCPWM hardware capture upgrade",
+      "description": "Exploratory, post-hoc (outside locally locked protocols STUDY_PLAN_v2.md and STUDY_PLAN_v2_addendum.md): initial MCPWM capture campaign (100.52 s raw JSON) documenting CAP0-before-CAP1 ISR dispatch inversion and host serialization clipping.",
       "agent": {
         "@id": "https://orcid.org/0009-0002-9980-270X"
       },
@@ -1509,8 +1551,8 @@
     {
       "@id": "#action-stage3b-dual-board-mcpwm-v2",
       "@type": "CreateAction",
-      "name": "Stage 3b v2: Chronological MCPWM capture and unclipped RC step response",
-      "description": "Per-channel timestamp-merged MCPWM capture with MEASURE_RC_ON_CHANGE (104.68 s raw JSON, 504 steps + 6 CRC-16 bad-frame probes).",
+      "name": "Stage 3b v2 (exploratory): Chronological MCPWM capture and unclipped RC step response",
+      "description": "Exploratory, post-hoc (outside locally locked protocols STUDY_PLAN_v2.md and STUDY_PLAN_v2_addendum.md): per-channel timestamp-merged MCPWM capture with MEASURE_RC_ON_CHANGE (104.68 s raw JSON, 504 steps + 6 CRC-16 bad-frame probes).",
       "agent": {
         "@id": "https://orcid.org/0009-0002-9980-270X"
       },
@@ -1552,33 +1594,33 @@
       "@id": ".github/workflows/ci.yml",
       "@type": "File",
       "name": "ci.yml",
-      "contentSize": "2083",
+      "contentSize": "2439",
       "encodingFormat": "text/yaml",
-      "sha256": "d70bc0bf9fb0ae73161edfd5e3a2cf82e9dab3b96762f4b0c4dd8d14a0187359"
+      "sha256": "0dd863443e0ef48710236693dcddc469efb536de0cdb79afbaee11420ddd9684"
     },
     {
       "@id": ".zenodo.json",
       "@type": "File",
       "name": ".zenodo.json",
-      "contentSize": "3707",
+      "contentSize": "5853",
       "encodingFormat": "application/json",
-      "sha256": "96c483034ce820d2c83fa314f8ddf1b6260fb00c3abd92b3df79862e8bf27bf2"
+      "sha256": "b4e05af8828a0da63df3bbcd3dcc64092ffcb2846935023087618eef7dc336f0"
     },
     {
       "@id": "CHANGELOG.md",
       "@type": "File",
       "name": "CHANGELOG.md",
-      "contentSize": "8477",
+      "contentSize": "8987",
       "encodingFormat": "text/markdown",
-      "sha256": "4f1ef14079525b08b700b1be2d2fd3f3bb09883893e0ade3656be8345ac5d3ff"
+      "sha256": "ac18f82ac7e1cf07e013c5cd2eb4d779354d0270fdd17b908a1ef29b9d32cd0d"
     },
     {
       "@id": "CITATION.cff",
       "@type": "File",
       "name": "CITATION.cff",
-      "contentSize": "4161",
+      "contentSize": "6470",
       "encodingFormat": "text/yaml",
-      "sha256": "fa725b968d506713e5469c055f77322d1f213724a0ea2e1c21a4303162dd2602"
+      "sha256": "f95dda146d8193ceac6a9196ca70fd157414912b3e4c90395ef5335c47a226c6"
     },
     {
       "@id": "CONTRIBUTING.md",
@@ -1597,20 +1639,44 @@
       "sha256": "ae5428ace7c749f347494d1a73085188fa5bbcf6113bb09dd2c53f4acf00657e"
     },
     {
+      "@id": "LICENSES/CC0-1.0.txt",
+      "@type": "File",
+      "name": "CC0-1.0.txt",
+      "contentSize": "7048",
+      "encodingFormat": "text/plain",
+      "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
+    },
+    {
+      "@id": "LICENSES/MIT.txt",
+      "@type": "File",
+      "name": "MIT.txt",
+      "contentSize": "1069",
+      "encodingFormat": "text/plain",
+      "sha256": "ae5428ace7c749f347494d1a73085188fa5bbcf6113bb09dd2c53f4acf00657e"
+    },
+    {
       "@id": "README.md",
       "@type": "File",
       "name": "README.md",
-      "contentSize": "11115",
+      "contentSize": "14600",
       "encodingFormat": "text/markdown",
-      "sha256": "4b048f6bd3db0aab77b66e26aaac142924e47693fb6a84c299fe61429ae88b55"
+      "sha256": "e5bb16138370398ec26932030331c3346cbbe86a283409a9736a457f7e188944"
     },
     {
       "@id": "REPRODUCING.md",
       "@type": "File",
       "name": "REPRODUCING.md",
-      "contentSize": "13791",
+      "contentSize": "14943",
       "encodingFormat": "text/markdown",
-      "sha256": "f62be95698d770bee434980fab5d0c16259f1dcb8dd66819f8991ca9ac83ca35"
+      "sha256": "1e8cda79c6140dbbdd0383db17b6d5e9834399453c8b91be04be0fa13f6d1cda"
+    },
+    {
+      "@id": "REUSE.toml",
+      "@type": "File",
+      "name": "REUSE.toml",
+      "contentSize": "1433",
+      "encodingFormat": "application/toml",
+      "sha256": "77550e31b0af569d03c84dff44e37c0ecbda1c3795663fe0ceb20badd9fb1ac0"
     },
     {
       "@id": "STUDY_PLAN.md",
@@ -1648,9 +1714,9 @@
       "@id": "VERSIONS.md",
       "@type": "File",
       "name": "VERSIONS.md",
-      "contentSize": "9219",
+      "contentSize": "10079",
       "encodingFormat": "text/markdown",
-      "sha256": "f4e90279b45086b64259318e8e3172378a9781c86225508f292fcfdfa4b2359b"
+      "sha256": "c7f7f503512da7c02c1b15a8ad4bbc8f2e8262d8a93c4301672c3acf4db16a95"
     },
     {
       "@id": "analysis_v2/SINGLE_BOARD_V2_BENCH_REPORT.md",
@@ -1731,6 +1797,14 @@
       "contentSize": "28551",
       "encodingFormat": "application/json",
       "sha256": "d5c31b236474924bfcb393032a81c2f4cb8738829e79165c78c3ab07253da395"
+    },
+    {
+      "@id": "constraints.txt",
+      "@type": "File",
+      "name": "constraints.txt",
+      "contentSize": "585",
+      "encodingFormat": "text/plain",
+      "sha256": "fb676548b1566d0846d1450964ca9d3dc321ed0541e2ce51a1e6440e8654d76e"
     },
     {
       "@id": "data/raw_v2/dual_board_pwm_rc_ads1115/d2_blind50_rep01_40steps.jsonl",
@@ -2456,17 +2530,25 @@
       "@id": "docs/ARCHITECTURE.md",
       "@type": "File",
       "name": "ARCHITECTURE.md",
-      "contentSize": "8754",
+      "contentSize": "9308",
       "encodingFormat": "text/markdown",
-      "sha256": "502f67db38965019670b2729116325d105edd3995c2199b87c2de5f917a96d26"
+      "sha256": "8c0beeb04eb127a840c162c97edf2c746588bf6f482f35f09b2151514db4bcf6"
+    },
+    {
+      "@id": "docs/DATA_DICTIONARY.md",
+      "@type": "File",
+      "name": "DATA_DICTIONARY.md",
+      "contentSize": "15208",
+      "encodingFormat": "text/markdown",
+      "sha256": "48ffb01a1bd730cee736e1179c7dfeed7bf9bc23df0dbcfd8ce959e74dd1f37e"
     },
     {
       "@id": "docs/DOI_AND_PROVENANCE.md",
       "@type": "File",
       "name": "DOI_AND_PROVENANCE.md",
-      "contentSize": "7932",
+      "contentSize": "9430",
       "encodingFormat": "text/markdown",
-      "sha256": "ad0c488567d5b75ce1e3242daba6c3c6040b17d25aec2c7a0cf68050d0624c17"
+      "sha256": "2640c8a969ddba625f32ca1e3447704a026e59b31386d7373a128052865d3510"
     },
     {
       "@id": "docs/HARDWARE_SETUP.md",
@@ -2594,9 +2676,9 @@
       "@id": "pyproject.toml",
       "@type": "File",
       "name": "pyproject.toml",
-      "contentSize": "933",
+      "contentSize": "1037",
       "encodingFormat": "application/toml",
-      "sha256": "8ce40d2532fd8072f4f1884cd90124b7ab162bf3e6dbe839a6f4801bfc1bca7c"
+      "sha256": "2dfd4d886595175faac0476f0f50256d1011c52188c5e5facb0b0c01ea91245c"
     },
     {
       "@id": "scripts/analyze_single_board_v2.py",
@@ -2605,9 +2687,9 @@
         "SoftwareSourceCode"
       ],
       "name": "analyze_single_board_v2.py",
-      "contentSize": "105547",
+      "contentSize": "106105",
       "encodingFormat": "text/x-python",
-      "sha256": "150925f6a66f146521095b6d89b136584ebbbecba5750f079474f779086e9db2"
+      "sha256": "3de74a05a4eb4d136bcbf74cf349cb3fb072aeff1606435f3761530e8e7b51a6"
     },
     {
       "@id": "scripts/analyze_single_board_v2_r2.py",
@@ -2660,9 +2742,20 @@
         "SoftwareSourceCode"
       ],
       "name": "build_release_v7_manifest.py",
-      "contentSize": "47911",
+      "contentSize": "64077",
       "encodingFormat": "text/x-python",
-      "sha256": "6b33f219c886f8e22f43e4efe78ea21d49e640692e0ffc6ee7f1e85bd9c2edad"
+      "sha256": "5b504044159b2bea2c1f4ea869688141fe1ebdb1ab4e672f714edf03050f2718"
+    },
+    {
+      "@id": "scripts/reproduce_offline.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "reproduce_offline.py",
+      "contentSize": "8899",
+      "encodingFormat": "text/x-python",
+      "sha256": "1997ce501777ff339325bd7a560b4db3a6b3807e750a833ce24048deaa74e0ae"
     },
     {
       "@id": "scripts/run_stage2_dual_board_campaign.py",
@@ -2704,9 +2797,9 @@
         "SoftwareSourceCode"
       ],
       "name": "verify_release_manifest.py",
-      "contentSize": "35089",
+      "contentSize": "46750",
       "encodingFormat": "text/x-python",
-      "sha256": "9a427e59f8cabd89dce0cfcaff0722bc6411d5fdc2c3524d3badf156daaca991"
+      "sha256": "58db2ba2ad67b282f9e791f08f59b25e5bf6d495f416246c6c316c571298d7e1"
     },
     {
       "@id": "src/hil_study/__init__.py",
@@ -2726,9 +2819,9 @@
         "SoftwareSourceCode"
       ],
       "name": "_platform.py",
-      "contentSize": "7885",
+      "contentSize": "7811",
       "encodingFormat": "text/x-python",
-      "sha256": "4ac111fdb9421a0126abffc94167601d6931aba780eb6faa81d118a816d83a3d"
+      "sha256": "3a3e491be21df22c2ef4b3e1253f13e76dc980f32b9a5db193789194a8650f8a"
     },
     {
       "@id": "src/hil_study/advanced_analyses.py",
@@ -2748,9 +2841,9 @@
         "SoftwareSourceCode"
       ],
       "name": "apply_zenodo_doi.py",
-      "contentSize": "17377",
+      "contentSize": "19408",
       "encodingFormat": "text/x-python",
-      "sha256": "ff6559b29200dc647b6f22515b349ae02bf02db1740daf57568d487e34858686"
+      "sha256": "4c733ff904c2d91bd475acbbfaff33921d281dae1245347f91622663f3dad2be"
     },
     {
       "@id": "src/hil_study/bergman.py",
@@ -2968,9 +3061,9 @@
         "SoftwareSourceCode"
       ],
       "name": "package_zenodo_v6.py",
-      "contentSize": "12680",
+      "contentSize": "12776",
       "encodingFormat": "text/x-python",
-      "sha256": "19a9e6fce039c18f15e4b99d918fcff2e1fc5ba74787221d1eaa21d579725123"
+      "sha256": "0971b654f943f0a32ec0ed4f39c3e87f0aae7ab5b58e145ca5dcdd48dd4f2e9c"
     },
     {
       "@id": "src/hil_study/protocol.py",
@@ -3067,9 +3160,9 @@
         "SoftwareSourceCode"
       ],
       "name": "conftest.py",
-      "contentSize": "365",
+      "contentSize": "395",
       "encodingFormat": "text/x-python",
-      "sha256": "977b5469cdb505f528beb120dc4919ead400ba9538d46db7eba1df4a68e4cd8a"
+      "sha256": "e13694abfd4523609aa204ca05d7a0c3bf817eae4c29126aa49a31838e618be0"
     },
     {
       "@id": "tests/test_bergman_and_pd.py",
@@ -3155,9 +3248,9 @@
         "SoftwareSourceCode"
       ],
       "name": "test_pipeline_and_faults.py",
-      "contentSize": "4813",
+      "contentSize": "5123",
       "encodingFormat": "text/x-python",
-      "sha256": "c4b4495c3a63b74fefc09c7227c9a5d1fe6b1eb06e7b7fd8182d45ea16ca202d"
+      "sha256": "abd77c7158efa7be8c0684314c23d790329f3c2b563bd90fa5856786f573efd3"
     },
     {
       "@id": "tests/test_protocol_v2.py",
@@ -3177,9 +3270,9 @@
         "SoftwareSourceCode"
       ],
       "name": "test_release_docs_consistency.py",
-      "contentSize": "12171",
+      "contentSize": "22865",
       "encodingFormat": "text/x-python",
-      "sha256": "215f09ea7cfabfde5b781ce4c287d91c772dc774fa565a50d527ae27fe173281"
+      "sha256": "a4d0cc6ff03c9a582ca797f3f9e10aaf12ed98dbeb40e6a291f9054c564ac0e9"
     },
     {
       "@id": "tests/test_single_board_v2.py",
@@ -3202,6 +3295,275 @@
       "contentSize": "7209",
       "encodingFormat": "text/x-python",
       "sha256": "3ab66488aa8c1040065f6a32a3c4d5fa4711ccf40c68aef04e7656e5a88b8152"
+    },
+    {
+      "@id": "#prop-root-doi-status",
+      "@type": "PropertyValue",
+      "name": "doi_status",
+      "value": "PENDING_MINTING"
+    },
+    {
+      "@id": "#prop-root-concept-doi-existing",
+      "@type": "PropertyValue",
+      "name": "concept_doi_existing",
+      "value": "10.5281/zenodo.25585553"
+    },
+    {
+      "@id": "#prop-root-prior-version-doi",
+      "@type": "PropertyValue",
+      "name": "prior_version_doi",
+      "value": "10.5281/zenodo.25585554"
+    },
+    {
+      "@id": "#prop-root-prior-version-resource-type",
+      "@type": "PropertyValue",
+      "name": "prior_version_resource_type",
+      "value": "Dataset"
+    },
+    {
+      "@id": "#prop-root-stage3-protocol-status",
+      "@type": "PropertyValue",
+      "name": "stage3_protocol_status",
+      "value": "exploratory, post-hoc (outside locally locked protocols)"
+    },
+    {
+      "@id": "#prop-root-base-head-commit",
+      "@type": "PropertyValue",
+      "name": "base_head_commit",
+      "value": "4095f9c6d616fbace1f9a30fbf8a0d3e98c6a5bd"
+    },
+    {
+      "@id": "#prop-root-codontrace-genesis-commit",
+      "@type": "PropertyValue",
+      "name": "codontrace_genesis_commit",
+      "value": "66fe4585e96467639553e1819cceb35d64dedbdf"
+    },
+    {
+      "@id": "#prop-root-codontrace-genesis-license",
+      "@type": "PropertyValue",
+      "name": "codontrace_genesis_license",
+      "value": "AGPL-3.0-or-later"
+    },
+    {
+      "@id": "#prop-root-codontrace-genesis-concept-doi",
+      "@type": "PropertyValue",
+      "name": "codontrace_genesis_concept_doi",
+      "value": "10.5281/zenodo.20336664"
+    },
+    {
+      "@id": "#prop-root-codontrace-genesis-v030b37-doi",
+      "@type": "PropertyValue",
+      "name": "codontrace_genesis_v030b37_doi",
+      "value": "10.5281/zenodo.25818985"
+    },
+    {
+      "@id": "#prop-root-codontrace-genesis-v030b37-commit",
+      "@type": "PropertyValue",
+      "name": "codontrace_genesis_v030b37_commit",
+      "value": "f72c9e9e7794328a9d7de752945efc405b9132c3"
+    },
+    {
+      "@id": "#prop-root-codontrace-genesis-v030b36-doi",
+      "@type": "PropertyValue",
+      "name": "codontrace_genesis_v030b36_doi",
+      "value": "10.5281/zenodo.25490517"
+    },
+    {
+      "@id": "#prop-root-codontrace-genesis-earlier-archive-doi",
+      "@type": "PropertyValue",
+      "name": "codontrace_genesis_earlier_archive_doi",
+      "value": "10.5281/zenodo.25433064"
+    },
+    {
+      "@id": "#prop-root-codontrace-swarm-014-commit",
+      "@type": "PropertyValue",
+      "name": "codontrace_swarm_014_commit",
+      "value": "50f2d860f0e40da880b49d7bb7639e069d68b219"
+    },
+    {
+      "@id": "#prop-root-codontrace-swarm-013-commit",
+      "@type": "PropertyValue",
+      "name": "codontrace_swarm_013_commit",
+      "value": "b1cd7dde492ac2a53a9c9bb42c33007b394e5551"
+    },
+    {
+      "@id": "#prop-root-study-plan-v1-sha256",
+      "@type": "PropertyValue",
+      "name": "study_plan_v1_sha256",
+      "value": "66b769321127cf8753b3049a5d385a706dff79017a885651948045fe9202247a"
+    },
+    {
+      "@id": "#prop-root-study-plan-v2-sha256",
+      "@type": "PropertyValue",
+      "name": "study_plan_v2_sha256",
+      "value": "541457f170a683785a87f5b119a727c266fe9186a5862a7ed70b1487055a58e3"
+    },
+    {
+      "@id": "#prop-root-study-plan-v2-addendum-sha256",
+      "@type": "PropertyValue",
+      "name": "study_plan_v2_addendum_sha256",
+      "value": "d0cd1c27b7f6f6385eece1017dad405304e84ed9994b458bdfabe69efb3ed15f"
+    },
+    {
+      "@id": "#prop-root-scope-disclaimer",
+      "@type": "PropertyValue",
+      "name": "scope_disclaimer",
+      "value": "Engineering methodology research only -- NOT clinical validation, FDA/CE clearance, IEC 62304/60601-1-10 compliance, or ASME V&V 40 certification."
+    },
+    {
+      "@id": "#prop-root-regulatory-status",
+      "@type": "PropertyValue",
+      "name": "regulatory_status",
+      "value": "NOT_CLINICAL_NOT_CERTIFIED"
+    },
+    {
+      "@id": "#prop-root-license-separation-note",
+      "@type": "PropertyValue",
+      "name": "license_separation_note",
+      "value": "Study repository and CodonTraceSwarm are MIT; codontrace-genesis dependency is AGPL-3.0-or-later."
+    },
+    {
+      "@id": "#org-independent-researcher-mashhad",
+      "@type": "Organization",
+      "name": "Independent Researcher, Mashhad, Iran"
+    },
+    {
+      "@id": "#prop-zenodo-25585554-zenodo-resource-type",
+      "@type": "PropertyValue",
+      "name": "zenodo_resource_type",
+      "value": "Dataset"
+    },
+    {
+      "@id": "#prop-claimgate-esp32-s3-hil-v0-2-0-base-head-commit",
+      "@type": "PropertyValue",
+      "name": "base_head_commit",
+      "value": "4095f9c6d616fbace1f9a30fbf8a0d3e98c6a5bd"
+    },
+    {
+      "@id": "#prop-claimgate-esp32-s3-hil-v0-2-0-doi-status",
+      "@type": "PropertyValue",
+      "name": "doi_status",
+      "value": "PENDING_MINTING"
+    },
+    {
+      "@id": "#prop-66fe4585e96467639553e1819cceb35d64dedbdf-git-commit",
+      "@type": "PropertyValue",
+      "name": "git_commit",
+      "value": "66fe4585e96467639553e1819cceb35d64dedbdf"
+    },
+    {
+      "@id": "#prop-66fe4585e96467639553e1819cceb35d64dedbdf-included-in-release",
+      "@type": "PropertyValue",
+      "name": "included_in_release",
+      "value": "0.3.0b37"
+    },
+    {
+      "@id": "#prop-66fe4585e96467639553e1819cceb35d64dedbdf-spdx-license",
+      "@type": "PropertyValue",
+      "name": "spdx_license",
+      "value": "AGPL-3.0-or-later"
+    },
+    {
+      "@id": "#prop-zenodo-25818985-git-commit",
+      "@type": "PropertyValue",
+      "name": "git_commit",
+      "value": "f72c9e9e7794328a9d7de752945efc405b9132c3"
+    },
+    {
+      "@id": "#prop-zenodo-25818985-spdx-license",
+      "@type": "PropertyValue",
+      "name": "spdx_license",
+      "value": "AGPL-3.0-or-later"
+    },
+    {
+      "@id": "#prop-zenodo-25490517-spdx-license",
+      "@type": "PropertyValue",
+      "name": "spdx_license",
+      "value": "AGPL-3.0-or-later"
+    },
+    {
+      "@id": "#prop-50f2d860f0e40da880b49d7bb7639e069d68b219-git-commit",
+      "@type": "PropertyValue",
+      "name": "git_commit",
+      "value": "50f2d860f0e40da880b49d7bb7639e069d68b219"
+    },
+    {
+      "@id": "#prop-b1cd7dde492ac2a53a9c9bb42c33007b394e5551-git-commit",
+      "@type": "PropertyValue",
+      "name": "git_commit",
+      "value": "b1cd7dde492ac2a53a9c9bb42c33007b394e5551"
+    },
+    {
+      "@id": "#prop-firmware-board1-hil-dual-b1-v1-source-path",
+      "@type": "PropertyValue",
+      "name": "source_path",
+      "value": "firmware/esp32s3_hil_v2_dual_board1/esp32s3_hil_v2_dual_board1.ino"
+    },
+    {
+      "@id": "#prop-firmware-board1-hil-dual-b1-v1-board-mac",
+      "@type": "PropertyValue",
+      "name": "board_mac",
+      "value": "fc:01:2c:d2:08:44"
+    },
+    {
+      "@id": "#prop-firmware-board1-hil-dual-b1-v1-firmware-binary-sha256",
+      "@type": "PropertyValue",
+      "name": "firmware_binary_sha256",
+      "value": "87f34060d08d8e838190b2a835be605c4b17e64cade00da94cb9407e14c4464b"
+    },
+    {
+      "@id": "#prop-firmware-board2-hil-dual-b2-v1-source-path",
+      "@type": "PropertyValue",
+      "name": "source_path",
+      "value": "firmware/esp32s3_hil_v2_dual_board2/esp32s3_hil_v2_dual_board2.ino"
+    },
+    {
+      "@id": "#prop-firmware-board2-hil-dual-b2-v1-board-mac",
+      "@type": "PropertyValue",
+      "name": "board_mac",
+      "value": "fc:01:2c:d2:2d:98"
+    },
+    {
+      "@id": "#prop-firmware-board2-hil-dual-b2-v1-firmware-binary-sha256",
+      "@type": "PropertyValue",
+      "name": "firmware_binary_sha256",
+      "value": "ec11abacebfb798823dd0de23bce9eede0802dd540d944d6c2e936d4c09eb911"
+    },
+    {
+      "@id": "#prop-firmware-board2-hil-dual-b2-mcpwm-v1-source-path",
+      "@type": "PropertyValue",
+      "name": "source_path",
+      "value": "firmware/esp32s3_hil_v3_dual_board2_mcpwm/esp32s3_hil_v3_dual_board2_mcpwm.ino"
+    },
+    {
+      "@id": "#prop-firmware-board2-hil-dual-b2-mcpwm-v1-board-mac",
+      "@type": "PropertyValue",
+      "name": "board_mac",
+      "value": "fc:01:2c:d2:2d:98"
+    },
+    {
+      "@id": "#prop-firmware-board2-hil-dual-b2-mcpwm-v1-firmware-binary-sha256",
+      "@type": "PropertyValue",
+      "name": "firmware_binary_sha256",
+      "value": "8897b04c4e8c0abe0a42bffad489bac3b47786fe8292d1ba59f009bb2f3b50b0"
+    },
+    {
+      "@id": "#prop-firmware-board2-hil-dual-b2-mcpwm-v2-source-path",
+      "@type": "PropertyValue",
+      "name": "source_path",
+      "value": "firmware/esp32s3_hil_v3_dual_board2_mcpwm/esp32s3_hil_v3_dual_board2_mcpwm.ino"
+    },
+    {
+      "@id": "#prop-firmware-board2-hil-dual-b2-mcpwm-v2-board-mac",
+      "@type": "PropertyValue",
+      "name": "board_mac",
+      "value": "fc:01:2c:d2:2d:98"
+    },
+    {
+      "@id": "#prop-firmware-board2-hil-dual-b2-mcpwm-v2-firmware-binary-sha256",
+      "@type": "PropertyValue",
+      "name": "firmware_binary_sha256",
+      "value": "5c8488bcae5990fa7035dacab8b1e95c76e558705db5f64a8e453263287b6616"
     }
   ]
 }

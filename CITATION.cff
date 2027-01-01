@@ -1,29 +1,46 @@
 cff-version: 1.2.0
-message: "If you use this companion study repository or its datasets, please cite it using the metadata below. Note that the v7 (0.2.0) Zenodo DOI is pending minting; 10.5281/zenodo.25585554 resolves to the prior v6 (0.1.0) release listed under references."
-title: "claimgate-esp32-s3-hil: Dual-Board ESP32-S3 HIL Benchmark (Stage 1-3b, MCPWM & ADS1115)"
+message: "If you use this companion study repository or its datasets, please cite it using the metadata below. Note that the v7 (0.2.0) Zenodo version DOI is pending minting; Concept DOI 10.5281/zenodo.25585553 currently resolves to the prior v6 (0.1.0) dataset archive (10.5281/zenodo.25585554), listed under references."
+title: "claimgate-esp32-s3-hil v7: Non-clinical ESP32-S3 hardware-in-the-loop evidence auditing of zero-failure claims (ClaimGate + CodonTraceSwarm)"
 type: software
 authors:
   - family-names: Jamei
     given-names: Parvaz
     email: parvaz.nic@gmail.com
+    affiliation: "Independent Researcher, Mashhad, Iran"
     orcid: "https://orcid.org/0009-0002-9980-270X"
 version: "0.2.0"
-date-released: "2026-12-29"
+date-released: "2026-12-31"
 license: MIT
 repository-code: "https://github.com/Parvaz-Jamei/claimgate-esp32-s3-hil"
 url: "https://github.com/Parvaz-Jamei/claimgate-esp32-s3-hil"
 abstract: >-
   Engineering methodology research only -- NOT clinical validation, FDA/CE
   clearance, IEC 62304/60601-1-10 compliance, or ASME V&V 40 certification.
-  Reproducibility code, ESP32-S3 Arduino/PlatformIO firmware, immutable
-  BENCH_EXECUTED datasets, fault-injection suites, and analysis scripts for
-  the ClaimGate hardware-in-the-loop (HIL) benchmark through Stage 3b v2:
-  Stage 1 single-board PWM loopback (44 raw files, 2,348 STEP records),
-  Stage 2 dual-board RC + ADS1115 with software CHANGE-ISR capture (44 raw
-  files, 2,770 STEP records), Stage 3 v1 dual-channel 80 MHz MCPWM capture,
+  Companion software and immutable evidence package for quantitative
+  verification of fault-free (zero-failure) claims in medical
+  hardware-in-the-loop (HIL) testing using ClaimGate, CodonTraceSwarm, and
+  a SHA-256 machine-auditable evidence contract, motivated by a companion
+  retrospective audit of reporting gaps in closed-loop validation
+  literature. One-sided 95% Clopper-Pearson upper bounds (0 observed
+  failures; 25% of sweep steps are clean mode=0 controls) depend sharply
+  on the aggregation unit: Stage 1 pooled dependent steps 0/1,600 =
+  0.1871% (507.9x tighter than the physical board-pair level) include 400
+  clean mode=0 steps, with faulted-only 0/1,200 = 0.2493% (381.0x); Stage
+  2 non_blind dependent steps 0/1,200 = 0.2493% (381.0x) include 300 clean
+  mode=0 steps, with faulted-only 0/900 = 0.3323% (285.9x); the
+  independent physical board-pair level (n = 1, 0/1) remains 95.0000%
+  (1.0x). All captures use a single same-architecture board pair
+  (ESP32-S3-CAM N16R8; common-mode silicon defects not excluded). Stage 1
+  (44 raw files, 2,348 STEP records) and Stage 2 dual-board RC + ADS1115
+  with software CHANGE-ISR capture (44 raw files, 2,770 STEP records) run
+  under unmodified prospective protocols (STUDY_PLAN.md, STUDY_PLAN_v2.md,
+  STUDY_PLAN_v2_addendum.md). Stage 3 v1 dual-channel 80 MHz MCPWM capture
   and Stage 3b v2 chronological per-channel MCPWM capture with unclipped
-  hardware-edge-anchored RC timing. The v7 (0.2.0) Zenodo version DOI is
-  pending minting; prior v6 (0.1.0) is archived at 10.5281/zenodo.25585554.
+  hardware-edge-anchored RC timing are exploratory, post-hoc (outside locally
+  locked protocols STUDY_PLAN_v2.md and STUDY_PLAN_v2_addendum.md).
+  The v7 (0.2.0) Zenodo version DOI is pending minting; Concept DOI
+  10.5281/zenodo.25585553 currently resolves to prior v6 (0.1.0) dataset
+  archive 10.5281/zenodo.25585554.
 keywords:
   - claimgate
   - esp32-s3
@@ -35,39 +52,53 @@ keywords:
   - reproducibility
   - ro-crate
   - non-clinical
+  - evidence-auditing
+  - zero-failure-claims
+  - aggregation-unit
+  - clopper-pearson
 identifiers:
   - type: url
     value: "https://github.com/Parvaz-Jamei/claimgate-esp32-s3-hil"
     description: "Canonical source repository (Source HEAD prior to release metadata commit: 4095f9c6d616fbace1f9a30fbf8a0d3e98c6a5bd)."
 references:
-  - type: software
+  - type: data
     title: "claimgate-esp32-s3-hil (v6 / 0.1.0 bare-wire baseline archive)"
     authors:
       - family-names: Jamei
         given-names: Parvaz
         email: parvaz.nic@gmail.com
+        affiliation: "Independent Researcher, Mashhad, Iran"
         orcid: "https://orcid.org/0009-0002-9980-270X"
     version: "0.1.0"
-    date-released: "2026-12-23"
+    date-released: "2026-12-24"
     license: MIT
     doi: "10.5281/zenodo.25585554"
     repository-code: "https://github.com/Parvaz-Jamei/claimgate-esp32-s3-hil"
-    notes: "Superseded v6 (0.1.0) bare-wire baseline Zenodo archive snapshot; v7 (0.2.0) version DOI is pending minting."
+    notes: "Superseded v6 (0.1.0) bare-wire baseline Zenodo dataset archive (Concept DOI 10.5281/zenodo.25585553); v7 (0.2.0) software version DOI is pending minting."
   - type: software
     title: "CodonTrace Genesis"
     authors:
       - family-names: Jamei
         given-names: Parvaz
         orcid: "https://orcid.org/0009-0002-9980-270X"
-    version: "0.3.0b36"
+    version: "66fe4585e96467639553e1819cceb35d64dedbdf"
     license: "AGPL-3.0-or-later"
     commit: "66fe4585e96467639553e1819cceb35d64dedbdf"
     repository-code: "https://github.com/Parvaz-Jamei/codontrace-genesis"
     identifiers:
       - type: doi
+        value: "10.5281/zenodo.20336664"
+        description: "Concept DOI for codontrace-genesis (latest archived release v0.3.0b37: 10.5281/zenodo.25818985)."
+      - type: doi
+        value: "10.5281/zenodo.25818985"
+        description: "Archived v0.3.0b37 software release of codontrace-genesis (tag f72c9e9e7794328a9d7de752945efc405b9132c3, PR #171; contains pinned execution commit 66fe4585e96467639553e1819cceb35d64dedbdf as an ancestor)."
+      - type: doi
+        value: "10.5281/zenodo.25490517"
+        description: "Historical archived v0.3.0b36 software release of codontrace-genesis."
+      - type: doi
         value: "10.5281/zenodo.25433064"
-        description: "JOSS review archive snapshot of codontrace-genesis (earlier than pinned commit 66fe4585e96467639553e1819cceb35d64dedbdf)."
-    notes: "Runtime/analysis dependency pinned at commit 66fe4585e96467639553e1819cceb35d64dedbdf in pyproject.toml and CI; licensed under AGPL-3.0-or-later (distinct from this MIT study repository)."
+        description: "Earlier v0.3.0b35 software archive of codontrace-genesis (prior to pinned execution commit 66fe4585e96467639553e1819cceb35d64dedbdf, now included in v0.3.0b37)."
+    notes: "Runtime/analysis dependency pinned at execution commit 66fe4585e96467639553e1819cceb35d64dedbdf in pyproject.toml and CI (ancestor of release v0.3.0b37, tag f72c9e9e7794328a9d7de752945efc405b9132c3, ahead_by=15/behind_by=0 with zero changes to zero_failure, line_frame, auditor, or cusum); licensed under AGPL-3.0-or-later (distinct from this MIT study repository)."
   - type: software
     title: "CodonTraceSwarm"
     authors:

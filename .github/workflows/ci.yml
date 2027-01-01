@@ -30,19 +30,23 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: hil/pyproject.toml
+          cache-dependency-path: |
+            hil/pyproject.toml
+            hil/constraints.txt
 
       - name: Install dependencies
+        working-directory: hil
         run: |
           python -m pip install --upgrade pip
-          python -m pip install pytest ruff numpy scipy pandas
+          python -m pip install -e ".[dev]" -c constraints.txt
+          python -m pip install roc-validator
 
       - name: Lint modified v2 and v3 modules, scripts, and tests
         working-directory: hil
         run: |
-          ruff check --no-cache src/hil_study/dual_board_v2.py src/hil_study/fault_free_frontier.py scripts/analyze_stage2_dual_board.py scripts/run_stage2_dual_board_campaign.py scripts/run_stage3_mcpwm_campaign.py scripts/run_stage3b_mcpwm_campaign.py scripts/analyze_stage3_mcpwm.py scripts/build_release_v7_manifest.py scripts/verify_release_manifest.py tests/test_dual_board_v2.py tests/test_release_docs_consistency.py
+          ruff check --no-cache src/hil_study/dual_board_v2.py src/hil_study/fault_free_frontier.py scripts/analyze_single_board_v2.py scripts/analyze_single_board_v2_r2.py scripts/analyze_single_board_v2_r3.py scripts/analyze_stage2_dual_board.py scripts/run_stage2_dual_board_campaign.py scripts/run_stage3_mcpwm_campaign.py scripts/run_stage3b_mcpwm_campaign.py scripts/analyze_stage3_mcpwm.py scripts/reproduce_offline.py scripts/build_release_v7_manifest.py scripts/verify_release_manifest.py tests/test_dual_board_v2.py tests/test_release_docs_consistency.py
 
-      - name: Run unit tests and release manifest check (no live hardware)
+      - name: Run unit tests, release manifest check, and RO-Crate 1.1 validation (no live hardware)
         working-directory: hil
         env:
           CODONTRACE_SRC: ${{ github.workspace }}/genesis/src
@@ -50,3 +54,4 @@ jobs:
         run: |
           pytest -q tests/test_dual_board_v2.py tests/test_protocol_v2.py tests/test_lineframe_interop.py tests/test_fault_free_frontier.py tests/test_release_docs_consistency.py
           python scripts/verify_release_manifest.py
+          rocrate-validator validate -p ro-crate-1.1 --no-paging .

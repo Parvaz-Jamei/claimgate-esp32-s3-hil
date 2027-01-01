@@ -1,4 +1,5 @@
-"""Stage the v6 Zenodo release inventory, RO-Crate 1.1 metadata, and SHA256SUMS.
+"""LEGACY v6 ARCHIVE HELPER — DO NOT re-run against published immutable 10.5281/zenodo.25585554.
+Stage the v6 Zenodo release inventory, RO-Crate 1.1 metadata, and SHA256SUMS.
 
 Never uploads, never modifies data/raw/, and excludes manuscript/, submission_v6/,
 and data/sim_smoke/. Writes lightweight metadata manifests only (no raw log copies).

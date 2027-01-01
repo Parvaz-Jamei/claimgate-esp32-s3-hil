@@ -5,17 +5,20 @@ Checks:
   2. Absence of prohibited attribution/automation phrases.
   3. Presence of explicit non-regulatory disclaimer tokens.
   4. Valid .zenodo.json legacy schema fields (lowercase license "mit", schemes,
-     controlled relation vocabulary, ORCID, pinned commits).
+     controlled relation vocabulary, affiliation, ORCID, pinned commits, no
+     isNewVersionOf in .zenodo.json).
   5. Valid CITATION.cff 1.2.0 schema fields (strict PyYAML parse required),
-     pending DOI discipline, superseded v6 DOI under references[] only.
+     pending DOI discipline, Concept DOI 10.5281/zenodo.25585553, superseded
+     v6 dataset DOI under references[] only (type: data per CFF 1.2.0).
   6. Valid release_v7/ZENODO_V7_METADATA.json InvenioRDM metadata envelope.
   7. No fabricated DOIs across metadata, manifest builder, and repo docs.
-  8. Valid RO-Crate 1.1 JSON-LD structure (with schema.org/sha256 context),
-     zero dangling @id references, SoftwareApplication firmware nodes,
-     Stage 3/3b outputs under result, and safe on-disk size/SHA-256 parity.
+  8. Valid repo-root ro-crate-metadata.json (RO-Crate 1.1 JSON-LD with
+     schema.org/sha256 context, no stale copy under release_v7/), zero
+     dangling @id references, SoftwareApplication firmware nodes, Dataset v6
+     predecessor, exploratory Stage 3/3b labels, and safe on-disk parity.
   9. 100% SHA256SUMS integrity, path-traversal/symlink rejection, complete
-     directory coverage, exact parity with RO-Crate File nodes, and locked
-     protocol digests.
+     directory and root-doc coverage, exact parity with RO-Crate File nodes,
+     no ro-crate-metadata.json self-hash, and locked protocol digests.
  10. Version parity across pyproject.toml and all release metadata, pinned
      commit SHA consistency across pyproject.toml, CI workflow, and PlatformIO
      configs, plus firmware SHA-256 parity.
@@ -24,6 +27,7 @@ Checks:
 from __future__ import annotations
 
 import argparse
+import datetime
 import hashlib
 import html
 import json
@@ -34,17 +38,55 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
+CONCEPT_DOI = "10.5281/zenodo.25585553"
 PRIOR_V6_DOI = "10.5281/zenodo.25585554"
+CODONTRACE_GENESIS_CONCEPT_DOI = "10.5281/zenodo.20336664"
+CODONTRACE_GENESIS_V030B37_DOI = "10.5281/zenodo.25818985"
+CODONTRACE_GENESIS_V030B36_DOI = "10.5281/zenodo.25490517"
 CODONTRACE_GENESIS_DOI = "10.5281/zenodo.25433064"
-ALLOWED_DOIS = frozenset({PRIOR_V6_DOI, CODONTRACE_GENESIS_DOI})
+ARCHIVE_SELF_DOIS = frozenset({CONCEPT_DOI, PRIOR_V6_DOI})
+EXTERNAL_REFERENCE_DOIS = frozenset({
+    CODONTRACE_GENESIS_CONCEPT_DOI,
+    CODONTRACE_GENESIS_V030B37_DOI,
+    CODONTRACE_GENESIS_V030B36_DOI,
+    CODONTRACE_GENESIS_DOI,
+})
+ALLOWED_DOIS = ARCHIVE_SELF_DOIS | EXTERNAL_REFERENCE_DOIS
 
+EXPECTED_TITLE = (
+    "claimgate-esp32-s3-hil v7: Non-clinical ESP32-S3 hardware-in-the-loop "
+    "evidence auditing of zero-failure claims (ClaimGate + CodonTraceSwarm)"
+)
 EXPECTED_VERSION = "0.2.0"
+EXPECTED_AFFILIATION = "Independent Researcher, Mashhad, Iran"
 EXPECTED_ORCID = "0009-0002-9980-270X"
 EXPECTED_ORCID_URL = f"https://orcid.org/{EXPECTED_ORCID}"
 EXPECTED_EMAIL = "parvaz.nic@gmail.com"
 EXPECTED_GENESIS_COMMIT = "66fe4585e96467639553e1819cceb35d64dedbdf"
 EXPECTED_SWARM_014_COMMIT = "50f2d860f0e40da880b49d7bb7639e069d68b219"
 EXPECTED_SWARM_013_COMMIT = "b1cd7dde492ac2a53a9c9bb42c33007b394e5551"
+
+REQUIRED_NEW_KEYWORDS = (
+    "evidence-auditing",
+    "zero-failure-claims",
+    "aggregation-unit",
+    "clopper-pearson",
+)
+
+REQUIRED_THESIS_TOKENS = (
+    "0.1871%",
+    "507.9",
+    "0.2493%",
+    "381.0",
+    "0/900",
+    "0.3323%",
+    "285.9",
+    "95.0000%",
+    "clean mode=0",
+    "exploratory",
+    "post-hoc",
+    "outside locally locked protocols",
+)
 
 EXPECTED_ROCRATE_CONTEXT: list[str | dict[str, str]] = [
     "https://w3id.org/ro/crate/1.1/context",
@@ -87,6 +129,7 @@ ZENODO_RELATION_VOCAB = frozenset({
 })
 
 ALLOWLIST_DIRS: tuple[str, ...] = (
+    "LICENSES",
     "src",
     "tests",
     "scripts",
@@ -104,6 +147,7 @@ W2_DOC_PATHS: tuple[str, ...] = (
     "CHANGELOG.md",
     "CONTRIBUTING.md",
     "docs/ARCHITECTURE.md",
+    "docs/DATA_DICTIONARY.md",
     "docs/DOI_AND_PROVENANCE.md",
     "docs/HARDWARE_SETUP.md",
 )
@@ -114,13 +158,35 @@ EXCLUDED_DIR_NAMES = frozenset({
     ".ruff_cache",
     ".mypy_cache",
     ".git",
+    ".venv",
+    "venv",
+    ".tox",
+    ".nox",
+    ".ipynb_checkpoints",
+    ".pio",
     "build",
     "dist",
     "release_v6",
     "release_v7",
 })
 
-EXCLUDED_SUFFIXES = frozenset({".pyc", ".pyo", ".lock"})
+EXCLUDED_FILE_NAMES = frozenset({".DS_Store", "Thumbs.db", "desktop.ini"})
+
+EXCLUDED_SUFFIXES = frozenset({".pyc", ".pyo", ".lock", ".swp", ".orig", ".rej", ".bak"})
+
+# Official CFF 1.2.0 definitions.reference.properties.type enum (note: "data", not "dataset").
+CFF_120_REFERENCE_TYPES = frozenset({
+    "art", "article", "audiovisual", "bill", "blog", "book", "catalogue",
+    "conference-paper", "conference", "data", "database", "dictionary",
+    "edited-work", "encyclopedia", "film-broadcast", "generic",
+    "government-document", "grant", "hearing", "historical-work",
+    "legal-case", "legal-rule", "magazine-article", "manual", "map",
+    "multimedia", "music", "newspaper-article", "pamphlet", "patent",
+    "personal-communication", "proceedings", "report", "serial", "slides",
+    "software-code", "software-container", "software-executable",
+    "software-virtual-machine", "software", "sound-recording", "standard",
+    "statute", "thesis", "unpublished", "video", "website",
+})
 
 LOCKED_PROTOCOL_SHA256: dict[str, str] = {
     "STUDY_PLAN.md": "66b769321127cf8753b3049a5d385a706dff79017a885651948045fe9202247a",
@@ -179,9 +245,14 @@ def _sha256_file(path: Path) -> str:
 
 def _is_excluded(rel_path: Path) -> bool:
     for parent_part in rel_path.parts[:-1]:
-        if parent_part in EXCLUDED_DIR_NAMES or parent_part.startswith(("build", ".journal")):
+        if (
+            parent_part in EXCLUDED_DIR_NAMES
+            or parent_part.startswith(("build", ".journal"))
+            or parent_part.endswith((".egg-info", ".dist-info"))
+        ):
             return True
-    if rel_path.name.startswith(".journal"):
+    name = rel_path.name
+    if name in EXCLUDED_FILE_NAMES or name.startswith(".journal"):
         return True
     return rel_path.suffix.lower() in EXCLUDED_SUFFIXES
 
@@ -195,10 +266,10 @@ def _validate_safe_rel_path(
         return None, "empty_or_null"
     if "\\" in rel_str or "://" in rel_str or rel_str.startswith("/"):
         return None, "absolute_or_bad_separator"
-    if PureWindowsPath(rel_str).drive or ":" in rel_str.split("/", 1)[0]:
+    if PureWindowsPath(rel_str).drive or ":" in rel_str:
         return None, "windows_drive_prefix"
     segments = rel_str.split("/")
-    if any(seg in ("", ".", "..") for seg in segments):
+    if any(seg in ("", ".", "..") or seg.endswith((".", " ")) for seg in segments):
         return None, "traversal_or_empty_segment"
 
     current = repo_root
@@ -229,6 +300,23 @@ def _check_disclaimer(text: str, label: str, errors: list[str]) -> None:
     for token in REQUIRED_DISCLAIMER_TOKENS:
         if token not in lowered:
             errors.append(f"disclaimer_missing:{label}:missing={token!r}")
+
+
+def _check_thesis_tokens(text: str, label: str, errors: list[str]) -> None:
+    lowered = html.unescape(text).lower()
+    for token in REQUIRED_THESIS_TOKENS:
+        if token not in lowered:
+            errors.append(f"thesis_token_missing:{label}:missing={token!r}")
+
+
+def _check_required_keywords(keywords: Any, label: str, errors: list[str]) -> None:
+    if not isinstance(keywords, list):
+        errors.append(f"keywords_not_list:{label}")
+        return
+    present = {str(k) for k in keywords}
+    for req in REQUIRED_NEW_KEYWORDS:
+        if req not in present:
+            errors.append(f"keyword_missing:{label}:{req}")
 
 
 def _check_no_fabricated_dois(text: str, label: str, errors: list[str]) -> None:
@@ -299,6 +387,8 @@ def _verify_zenodo_json(path: Path, errors: list[str]) -> dict[str, Any] | None:
         if key not in data or not data[key]:
             errors.append(f"zenodo_missing_field:{key}")
 
+    if data.get("title") != EXPECTED_TITLE:
+        errors.append(f"zenodo_title_mismatch:{data.get('title')}")
     if data.get("upload_type") != "software":
         errors.append(f"zenodo_upload_type:{data.get('upload_type')}")
     if data.get("access_right") != "open":
@@ -315,10 +405,13 @@ def _verify_zenodo_json(path: Path, errors: list[str]) -> dict[str, Any] | None:
     if not isinstance(creators, list) or not any(
         isinstance(c, dict)
         and c.get("name") == "Jamei, Parvaz"
+        and c.get("affiliation") == EXPECTED_AFFILIATION
         and c.get("orcid") == EXPECTED_ORCID
         for c in creators
     ):
-        errors.append("zenodo_creator_orcid_mismatch")
+        errors.append("zenodo_creator_orcid_or_affiliation_mismatch")
+
+    _check_required_keywords(data.get("keywords"), ".zenodo.json", errors)
 
     rel_ids = data.get("related_identifiers", [])
     if not isinstance(rel_ids, list):
@@ -331,6 +424,8 @@ def _verify_zenodo_json(path: Path, errors: list[str]) -> dict[str, Any] | None:
         relation = rel.get("relation")
         if relation not in ZENODO_RELATION_VOCAB:
             errors.append(f"zenodo_invalid_relation:{idx}:{relation}")
+        if relation == "isNewVersionOf":
+            errors.append("zenodo_must_not_contain_isNewVersionOf")
         scheme = rel.get("scheme")
         ident = str(rel.get("identifier", ""))
         if scheme not in ("doi", "url"):
@@ -342,21 +437,15 @@ def _verify_zenodo_json(path: Path, errors: list[str]) -> dict[str, Any] | None:
             errors.append(f"zenodo_scheme_mismatch:{idx}:{ident}")
 
     if not any(
-        r.get("identifier") == PRIOR_V6_DOI
-        and r.get("scheme") == "doi"
-        and r.get("relation") == "isNewVersionOf"
-        for r in rel_ids
-        if isinstance(r, dict)
-    ):
-        errors.append("zenodo_missing_isNewVersionOf_v6")
-    if not any(
         r.get("identifier") == CODONTRACE_GENESIS_DOI
         and r.get("scheme") == "doi"
         and r.get("relation") == "references"
         for r in rel_ids
         if isinstance(r, dict)
     ):
-        errors.append("zenodo_missing_genesis_joss_reference")
+        errors.append("zenodo_missing_genesis_archive_reference")
+    if CONCEPT_DOI not in str(data.get("notes", "")):
+        errors.append("zenodo_missing_concept_doi_in_notes")
     for expected_commit in (
         EXPECTED_GENESIS_COMMIT,
         EXPECTED_SWARM_014_COMMIT,
@@ -367,6 +456,7 @@ def _verify_zenodo_json(path: Path, errors: list[str]) -> dict[str, Any] | None:
 
     _check_disclaimer(str(data.get("description", "")), ".zenodo.json:description", errors)
     _check_disclaimer(str(data.get("notes", "")), ".zenodo.json:notes", errors)
+    _check_thesis_tokens(str(data.get("description", "")), ".zenodo.json:description", errors)
     return data
 
 
@@ -383,6 +473,8 @@ def _verify_citation_cff(path: Path, errors: list[str]) -> dict[str, Any] | None
     if cff is None:
         return None
 
+    if cff.get("title") != EXPECTED_TITLE:
+        errors.append(f"cff_title_mismatch:{cff.get('title')}")
     if str(cff.get("cff-version")) != "1.2.0":
         errors.append(f"cff_version:{cff.get('cff-version')}")
     if cff.get("type") != "software":
@@ -395,8 +487,14 @@ def _verify_citation_cff(path: Path, errors: list[str]) -> dict[str, Any] | None
         errors.append(f"cff_date_released:{cff.get('date-released')}")
     if cff.get("doi"):
         errors.append(f"cff_top_level_doi_premature:{cff['doi']}")
+    if CONCEPT_DOI not in str(cff.get("message", "")):
+        errors.append("cff_missing_concept_doi_in_message")
+    if CONCEPT_DOI not in str(cff.get("abstract", "")):
+        errors.append("cff_missing_concept_doi_in_abstract")
 
     _check_disclaimer(str(cff.get("abstract", "")), "CITATION.cff:abstract", errors)
+    _check_thesis_tokens(str(cff.get("abstract", "")), "CITATION.cff:abstract", errors)
+    _check_required_keywords(cff.get("keywords"), "CITATION.cff", errors)
 
     authors = cff.get("authors")
     if not isinstance(authors, list) or not any(
@@ -404,26 +502,33 @@ def _verify_citation_cff(path: Path, errors: list[str]) -> dict[str, Any] | None
         and a.get("family-names") == "Jamei"
         and a.get("given-names") == "Parvaz"
         and a.get("email") == EXPECTED_EMAIL
+        and a.get("affiliation") == EXPECTED_AFFILIATION
         and a.get("orcid") == EXPECTED_ORCID_URL
         for a in authors
     ):
-        errors.append("cff_author_orcid_or_email_mismatch")
+        errors.append("cff_author_orcid_email_or_affiliation_mismatch")
 
     identifiers = cff.get("identifiers")
     if isinstance(identifiers, list) and any(
         isinstance(i, dict)
         and i.get("type") == "doi"
-        and i.get("value") == PRIOR_V6_DOI
+        and i.get("value") in (PRIOR_V6_DOI, CONCEPT_DOI)
         for i in identifiers
     ):
-        errors.append("cff_v6_doi_must_not_be_in_top_level_identifiers")
+        errors.append("cff_v6_or_concept_doi_must_not_be_in_top_level_identifiers")
 
     references = cff.get("references")
     if not isinstance(references, list):
         errors.append("cff_references_missing")
         references = []
+    for ref in references:
+        if isinstance(ref, dict):
+            ref_type = ref.get("type")
+            if ref_type not in CFF_120_REFERENCE_TYPES:
+                errors.append(f"cff_invalid_reference_type:{ref_type}")
     has_v6_ref = any(
         isinstance(r, dict)
+        and r.get("type") == "data"
         and r.get("doi") == PRIOR_V6_DOI
         and str(r.get("version")) == "0.1.0"
         and r.get("license") == "MIT"
@@ -480,16 +585,40 @@ def _verify_zenodo_v7_envelope(path: Path, errors: list[str]) -> dict[str, Any] 
 
     if data.get("doi_status") != "PENDING_MINTING":
         errors.append(f"zenodo_v7_doi_status:{data.get('doi_status')}")
+    if data.get("concept_doi_existing") != CONCEPT_DOI:
+        errors.append(f"zenodo_v7_concept_doi:{data.get('concept_doi_existing')}")
     if data.get("new_version_of") != PRIOR_V6_DOI:
         errors.append(f"zenodo_v7_new_version_of:{data.get('new_version_of')}")
+    if data.get("prior_version_resource_type") != "dataset":
+        errors.append(f"zenodo_v7_prior_resource_type:{data.get('prior_version_resource_type')}")
     if data.get("version") != EXPECTED_VERSION:
         errors.append(f"zenodo_v7_version:{data.get('version')}")
+    if data.get("manifest_summary", {}).get("rocrate_path") != "ro-crate-metadata.json":
+        errors.append("zenodo_v7_rocrate_path_must_be_root")
     _check_disclaimer(str(data.get("scope_disclaimer", "")), "ZENODO_V7_METADATA.json", errors)
 
     rdm = data.get("invenio_rdm_metadata", {}).get("metadata", {})
+    if rdm.get("title") != EXPECTED_TITLE:
+        errors.append(f"zenodo_v7_rdm_title_mismatch:{rdm.get('title')}")
     _check_disclaimer(str(rdm.get("description", "")), "ZENODO_V7_METADATA.json:description", errors)
+    _check_thesis_tokens(str(rdm.get("description", "")), "ZENODO_V7_METADATA.json:description", errors)
     if rdm.get("resource_type", {}).get("id") != "software":
         errors.append("zenodo_v7_rdm_resource_type_invalid")
+    creators = rdm.get("creators", [])
+    if not isinstance(creators, list) or not any(
+        isinstance(c, dict)
+        and c.get("affiliations") == [{"name": EXPECTED_AFFILIATION}]
+        for c in creators
+    ):
+        errors.append("zenodo_v7_rdm_affiliation_mismatch")
+    subjects = rdm.get("subjects", [])
+    _check_required_keywords(
+        [s.get("subject") for s in subjects if isinstance(s, dict)]
+        if isinstance(subjects, list)
+        else None,
+        "ZENODO_V7_METADATA.json",
+        errors,
+    )
     rights = rdm.get("rights", [])
     if not isinstance(rights, list) or not any(
         isinstance(r, dict) and r.get("id") == "mit" for r in rights
@@ -501,9 +630,10 @@ def _verify_zenodo_v7_envelope(path: Path, errors: list[str]) -> dict[str, Any] 
         and r.get("identifier") == PRIOR_V6_DOI
         and r.get("scheme") == "doi"
         and r.get("relation_type", {}).get("id") == "isnewversionof"
+        and r.get("resource_type", {}).get("id") == "dataset"
         for r in rel_ids
     ):
-        errors.append("zenodo_v7_rdm_missing_isnewversionof")
+        errors.append("zenodo_v7_rdm_missing_isnewversionof_dataset")
     for fw_sha in EXPECTED_FW_SHA256_PREFIXES:
         if fw_sha not in text:
             errors.append(f"zenodo_v7_missing_fw_sha:{fw_sha}")
@@ -517,13 +647,15 @@ def _verify_rocrate(
     errors: list[str],
 ) -> tuple[dict[str, Any] | None, set[str]]:
     file_ids: set[str] = set()
+    if (repo_root / "release_v7" / "ro-crate-metadata.json").exists():
+        errors.append("rocrate_stale_copy_in_release_v7")
     if not path.is_file():
-        errors.append("missing:release_v7/ro-crate-metadata.json")
+        errors.append("missing:ro-crate-metadata.json")
         return None, file_ids
-    _check_lf_only(path, "release_v7/ro-crate-metadata.json", errors)
+    _check_lf_only(path, "ro-crate-metadata.json", errors)
     text = path.read_text(encoding="utf-8")
-    _check_no_banned_terms(text, "release_v7/ro-crate-metadata.json", errors)
-    _check_no_fabricated_dois(text, "release_v7/ro-crate-metadata.json", errors)
+    _check_no_banned_terms(text, "ro-crate-metadata.json", errors)
+    _check_no_fabricated_dois(text, "ro-crate-metadata.json", errors)
     try:
         crate = json.loads(text)
     except json.JSONDecodeError as exc:
@@ -576,11 +708,47 @@ def _verify_rocrate(
         )
         if not has_dataset:
             errors.append("rocrate_root_not_dataset")
-        if root.get("identifier") == f"https://doi.org/{PRIOR_V6_DOI}":
-            errors.append("rocrate_root_identifier_mislabels_v6_doi")
+        if root.get("identifier") is not None:
+            errors.append(f"rocrate_root_identifier_premature:{root.get('identifier')}")
         if root.get("version") != EXPECTED_VERSION:
             errors.append(f"rocrate_root_version:{root.get('version')}")
+        pub_date = str(root.get("datePublished", ""))
+        if not ISO_DATE_RE.match(pub_date):
+            errors.append(f"rocrate_root_date_published_invalid:{pub_date}")
+        else:
+            try:
+                datetime.date.fromisoformat(pub_date)
+            except ValueError:
+                errors.append(f"rocrate_root_date_published_invalid:{pub_date}")
+        if root.get("license") != {"@id": "https://opensource.org/licenses/MIT"}:
+            errors.append(f"rocrate_root_license_mismatch:{root.get('license')}")
+        if root.get("author") != {"@id": EXPECTED_ORCID_URL}:
+            errors.append(f"rocrate_root_author_mismatch:{root.get('author')}")
+        if root.get("isBasedOn") != {"@id": f"https://doi.org/{PRIOR_V6_DOI}"}:
+            errors.append(f"rocrate_root_isbasedon_mismatch:{root.get('isBasedOn')}")
         _check_disclaimer(str(root.get("description", "")), "ro-crate-metadata.json:root", errors)
+        _check_thesis_tokens(str(root.get("description", "")), "ro-crate-metadata.json:root", errors)
+        _check_required_keywords(root.get("keywords"), "ro-crate-metadata.json:root", errors)
+        props = {}
+        for p in root.get("additionalProperty", []):
+            if isinstance(p, dict):
+                resolved = by_id.get(p["@id"], p) if "@id" in p and len(p) == 1 else p
+                if isinstance(resolved, dict) and "name" in resolved:
+                    props[resolved.get("name")] = resolved.get("value")
+        if props.get("concept_doi_existing") != CONCEPT_DOI:
+            errors.append(f"rocrate_missing_concept_doi:{props.get('concept_doi_existing')}")
+
+    # Enforce RO-Crate 1.1 flat-@graph rule (no inline nested @type entities).
+    for node in graph:
+        if not isinstance(node, dict):
+            continue
+        for key, val in node.items():
+            if isinstance(val, dict) and "@type" in val:
+                errors.append(f"rocrate_nested_entity_forbidden:{node.get('@id')}.{key}")
+            elif isinstance(val, list):
+                for idx, item in enumerate(val):
+                    if isinstance(item, dict) and "@type" in item:
+                        errors.append(f"rocrate_nested_entity_forbidden:{node.get('@id')}.{key}[{idx}]")
 
     refs: list[str] = []
     _collect_id_refs(graph, refs)
@@ -594,11 +762,37 @@ def _verify_rocrate(
 
     if not any(_has_type(n, "CreateAction") for n in by_id.values()):
         errors.append("rocrate_missing_CreateAction")
+
+    def _affiliation_matches(node: dict[str, Any]) -> bool:
+        aff = node.get("affiliation")
+        if isinstance(aff, dict) and "@id" in aff and len(aff) == 1:
+            aff = by_id.get(aff["@id"])
+        return (
+            isinstance(aff, dict)
+            and _has_type(aff, "Organization")
+            and aff.get("name") == EXPECTED_AFFILIATION
+        )
+
     if not any(
-        _has_type(n, "Person") and n.get("identifier") == EXPECTED_ORCID_URL
+        _has_type(n, "Person")
+        and n.get("identifier") == EXPECTED_ORCID_URL
+        and _affiliation_matches(n)
         for n in by_id.values()
     ):
-        errors.append("rocrate_missing_person_orcid")
+        errors.append("rocrate_missing_person_orcid_or_affiliation")
+    prior_node = by_id.get(f"https://doi.org/{PRIOR_V6_DOI}")
+    if prior_node is None or not _has_type(prior_node, "CreativeWork"):
+        errors.append("rocrate_prior_v6_must_be_contextual_creative_work")
+    else:
+        prior_res_type_ok = False
+        for ref in prior_node.get("additionalProperty", []):
+            if isinstance(ref, dict) and "@id" in ref:
+                pv = by_id.get(ref["@id"])
+                if isinstance(pv, dict) and pv.get("name") == "zenodo_resource_type" and pv.get("value") == "Dataset":
+                    prior_res_type_ok = True
+                    break
+        if not prior_res_type_ok:
+            errors.append("rocrate_prior_v6_missing_dataset_resource_type")
     for required_ds in ("data/raw_v2/", "data/raw_v3/"):
         if required_ds not in by_id or not _has_type(by_id[required_ds], "Dataset"):
             errors.append(f"rocrate_missing_dataset:{required_ds}")
@@ -627,6 +821,10 @@ def _verify_rocrate(
         if action_node is None:
             errors.append(f"rocrate_missing_action:{action_id}")
         else:
+            desc = str(action_node.get("description", "")).lower()
+            for tok in ("exploratory", "post-hoc", "outside locally locked protocols"):
+                if tok not in desc:
+                    errors.append(f"rocrate_action_missing_exploratory_label:{action_id}:{tok}")
             obj_ids = {o.get("@id") for o in action_node.get("object", []) if isinstance(o, dict)}
             res_ids = {r.get("@id") for r in action_node.get("result", []) if isinstance(r, dict)}
             if expected_output in obj_ids or expected_output not in res_ids:
@@ -665,6 +863,27 @@ def _verify_rocrate(
         if str(node.get("contentSize")) != expected_size:
             errors.append(f"rocrate_file_size_mismatch:{node_id}")
 
+    if root is not None:
+        reachable: set[str] = set()
+        queue = [
+            ref.get("@id")
+            for ref in root.get("hasPart", [])
+            if isinstance(ref, dict) and isinstance(ref.get("@id"), str)
+        ]
+        while queue:
+            cur_id = queue.pop()
+            if cur_id in reachable:
+                continue
+            reachable.add(cur_id)
+            cur_node = by_id.get(cur_id)
+            if cur_node is not None and _has_type(cur_node, "Dataset"):
+                for child in cur_node.get("hasPart", []):
+                    if isinstance(child, dict) and isinstance(child.get("@id"), str):
+                        queue.append(child["@id"])
+        for file_id in sorted(file_ids):
+            if file_id not in reachable:
+                errors.append(f"rocrate_file_unreachable_from_root:{file_id}")
+
     return crate, file_ids
 
 
@@ -673,11 +892,12 @@ def _verify_sha256sums(
     resolved_root: Path,
     path: Path,
     errors: list[str],
-) -> set[str]:
+) -> tuple[set[str], int]:
     seen: set[str] = set()
+    total_bytes = 0
     if not path.is_file():
         errors.append("missing:release_v7/SHA256SUMS")
-        return seen
+        return seen, total_bytes
     _check_lf_only(path, "release_v7/SHA256SUMS", errors)
     raw_lines = path.read_text(encoding="utf-8").splitlines()
     rel_list: list[str] = []
@@ -698,7 +918,8 @@ def _verify_sha256sums(
         if path_err is not None or target is None:
             errors.append(f"sha256sums_bad_path:{rel_str}:{path_err}")
             continue
-        if rel_str.startswith("release_v7/"):
+        rel_lower = rel_str.lower()
+        if rel_lower.startswith("release_v7/") or rel_lower == "ro-crate-metadata.json":
             errors.append(f"sha256sums_self_reference:{rel_str}")
             continue
         if rel_str in seen:
@@ -708,8 +929,10 @@ def _verify_sha256sums(
         rel_list.append(rel_str)
         if not target.is_file():
             errors.append(f"sha256sums_missing_file:{rel_str}")
-        elif _sha256_file(target) != expected_hex:
-            errors.append(f"sha256sums_mismatch:{rel_str}")
+        else:
+            total_bytes += target.stat().st_size
+            if _sha256_file(target) != expected_hex:
+                errors.append(f"sha256sums_mismatch:{rel_str}")
 
     if rel_list != sorted(rel_list):
         errors.append("sha256sums_not_sorted")
@@ -718,13 +941,17 @@ def _verify_sha256sums(
         ".zenodo.json",
         "CITATION.cff",
         "LICENSE",
+        "REUSE.toml",
+        "constraints.txt",
         "pyproject.toml",
+        "scripts/reproduce_offline.py",
         ".github/workflows/ci.yml",
         "STUDY_PLAN.md",
         "STUDY_PLAN_v2.md",
         "STUDY_PLAN_v2_addendum.md",
         "data/raw_v3/dual_board_mcpwm_ads1115/stage3_mcpwm_silicon.json",
         "data/raw_v3/dual_board_mcpwm_ads1115/stage3b_mcpwm_silicon.json",
+        *W2_DOC_PATHS,
     )
     for req in must_cover:
         if req not in seen:
@@ -753,7 +980,7 @@ def _verify_sha256sums(
         if (repo_root / build_py).is_file() and build_py not in seen:
             errors.append(f"sha256sums_missing_build_script:{build_py}")
 
-    return seen
+    return seen, total_bytes
 
 
 def _verify_locked_protocols(repo_root: Path, errors: list[str]) -> None:
@@ -785,6 +1012,7 @@ def _verify_pyproject_version(repo_root: Path, errors: list[str]) -> None:
 def _verify_pin_consistency(repo_root: Path, errors: list[str]) -> None:
     pyproject = repo_root / "pyproject.toml"
     ci_yml = repo_root / ".github/workflows/ci.yml"
+    pio_s1 = repo_root / "firmware/esp32s3_hil_v2/platformio.ini"
     pio_b1 = repo_root / "firmware/esp32s3_hil_v2_dual_board1/platformio.ini"
     pio_b2 = repo_root / "firmware/esp32s3_hil_v2_dual_board2/platformio.ini"
     pio_b2_s3 = repo_root / "firmware/esp32s3_hil_v3_dual_board2_mcpwm/platformio.ini"
@@ -809,19 +1037,23 @@ def _verify_pin_consistency(repo_root: Path, errors: list[str]) -> None:
         elif py_match.group(1) != EXPECTED_GENESIS_COMMIT:
             errors.append(f"pin_unexpected:genesis:{py_match.group(1)}")
 
-    def _extract_swarm_sha(cfg_path: Path, label: str) -> str | None:
+    def _extract_swarm_sha(cfg_path: Path, label: str, *, allow_short7: bool = False) -> str | None:
         if not cfg_path.is_file():
             errors.append(f"pin_file_missing:{label}")
             return None
-        match = re.search(r"CodonTraceSwarm\.git#([0-9a-f]{40})", cfg_path.read_text(encoding="utf-8"))
+        pattern = r"CodonTraceSwarm\.git#([0-9a-f]{7,40})\b" if allow_short7 else r"CodonTraceSwarm\.git#([0-9a-f]{40})\b"
+        match = re.search(pattern, cfg_path.read_text(encoding="utf-8"))
         if not match:
             errors.append(f"pin_missing:{label}")
             return None
         return match.group(1)
 
+    s_s1 = _extract_swarm_sha(pio_s1, "stage1_v2_swarm", allow_short7=True)
     s_b1 = _extract_swarm_sha(pio_b1, "board1_swarm")
     s_b2 = _extract_swarm_sha(pio_b2, "board2_stage2_swarm")
     s_b2_s3 = _extract_swarm_sha(pio_b2_s3, "board2_stage3_swarm")
+    if s_s1 and s_s1 not in (EXPECTED_SWARM_013_COMMIT, EXPECTED_SWARM_013_COMMIT[:7]):
+        errors.append(f"pin_unexpected:stage1_v2_swarm:{s_s1}")
     if s_b1 and s_b1 != EXPECTED_SWARM_013_COMMIT:
         errors.append(f"pin_unexpected:board1_swarm:{s_b1}")
     if s_b2 and s_b2_s3 and s_b2 != s_b2_s3:
@@ -859,11 +1091,11 @@ def verify_release_manifest(repo_root: Path = REPO_ROOT) -> dict[str, Any]:
     _verify_pyproject_version(repo_root, errors)
     _verify_zenodo_json(repo_root / ".zenodo.json", errors)
     _verify_citation_cff(repo_root / "CITATION.cff", errors)
-    _verify_zenodo_v7_envelope(release_dir / "ZENODO_V7_METADATA.json", errors)
+    zenodo_v7_data = _verify_zenodo_v7_envelope(release_dir / "ZENODO_V7_METADATA.json", errors)
     _, rocrate_file_ids = _verify_rocrate(
         repo_root,
         resolved_root,
-        release_dir / "ro-crate-metadata.json",
+        repo_root / "ro-crate-metadata.json",
         errors,
     )
 
@@ -893,9 +1125,28 @@ def verify_release_manifest(repo_root: Path = REPO_ROOT) -> dict[str, Any]:
     for doc_rel in W2_DOC_PATHS:
         doc_path = repo_root / doc_rel
         if doc_path.is_file():
-            _check_no_fabricated_dois(doc_path.read_text(encoding="utf-8"), doc_rel, errors)
+            _check_lf_only(doc_path, doc_rel, errors)
+            doc_text = doc_path.read_text(encoding="utf-8")
+            _check_no_banned_terms(doc_text, doc_rel, errors)
+            _check_no_fabricated_dois(doc_text, doc_rel, errors)
 
-    sha_entries = _verify_sha256sums(repo_root, resolved_root, release_dir / "SHA256SUMS", errors)
+    sha_entries, sha_total_bytes = _verify_sha256sums(
+        repo_root,
+        resolved_root,
+        release_dir / "SHA256SUMS",
+        errors,
+    )
+    if isinstance(zenodo_v7_data, dict):
+        ms = zenodo_v7_data.get("manifest_summary", {})
+        if isinstance(ms, dict):
+            if ms.get("file_count") != len(sha_entries):
+                errors.append(
+                    f"zenodo_v7_manifest_file_count_mismatch:meta={ms.get('file_count')}:actual={len(sha_entries)}"
+                )
+            if ms.get("total_bytes") != sha_total_bytes:
+                errors.append(
+                    f"zenodo_v7_manifest_total_bytes_mismatch:meta={ms.get('total_bytes')}:actual={sha_total_bytes}"
+                )
     if sha_entries and rocrate_file_ids:
         only_in_sha = sorted(sha_entries - rocrate_file_ids)
         only_in_crate = sorted(rocrate_file_ids - sha_entries)

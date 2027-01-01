@@ -2,23 +2,29 @@
   "schema_profile": "zenodo-inveniordm-v7-staging",
   "doi_status": "PENDING_MINTING",
   "version": "0.2.0",
+  "concept_doi_existing": "10.5281/zenodo.25585553",
   "new_version_of": "10.5281/zenodo.25585554",
+  "prior_version_resource_type": "dataset",
   "legacy_zenodo_json_ref": ".zenodo.json",
   "base_head_commit": "4095f9c6d616fbace1f9a30fbf8a0d3e98c6a5bd",
   "scope_disclaimer": "Engineering methodology research only -- NOT clinical validation, FDA/CE clearance, IEC 62304/60601-1-10 compliance, or ASME V&V 40 certification.",
   "manifest_summary": {
-    "file_count": 184,
-    "total_bytes": 10449998,
+    "file_count": 190,
+    "total_bytes": 10538686,
     "sha256sums_path": "release_v7/SHA256SUMS",
-    "rocrate_path": "release_v7/ro-crate-metadata.json"
+    "rocrate_path": "ro-crate-metadata.json"
   },
   "pinned_dependencies": {
     "codontrace_genesis": {
       "repository": "https://github.com/Parvaz-Jamei/codontrace-genesis",
       "commit": "66fe4585e96467639553e1819cceb35d64dedbdf",
-      "version": "0.3.0b36",
+      "release_commit": "f72c9e9e7794328a9d7de752945efc405b9132c3",
+      "version": "0.3.0b37",
       "license": "AGPL-3.0-or-later",
-      "joss_archive_doi": "10.5281/zenodo.25433064"
+      "concept_doi": "10.5281/zenodo.20336664",
+      "v030b37_doi": "10.5281/zenodo.25818985",
+      "v030b36_doi": "10.5281/zenodo.25490517",
+      "earlier_archive_doi": "10.5281/zenodo.25433064"
     },
     "codontrace_swarm_014": {
       "repository": "https://github.com/Parvaz-Jamei/CodonTraceSwarm",
@@ -56,8 +62,8 @@
       "resource_type": {
         "id": "software"
       },
-      "title": "claimgate-esp32-s3-hil: Dual-Board ESP32-S3 HIL Benchmark (Stage 1-3b, MCPWM & ADS1115)",
-      "publication_date": "2026-12-29",
+      "title": "claimgate-esp32-s3-hil v7: Non-clinical ESP32-S3 hardware-in-the-loop evidence auditing of zero-failure claims (ClaimGate + CodonTraceSwarm)",
+      "publication_date": "2026-12-31",
       "version": "0.2.0",
       "creators": [
         {
@@ -72,10 +78,15 @@
                 "identifier": "0009-0002-9980-270X"
               }
             ]
-          }
+          },
+          "affiliations": [
+            {
+              "name": "Independent Researcher, Mashhad, Iran"
+            }
+          ]
         }
       ],
-      "description": "<p><strong>Scope Disclaimer:</strong> Engineering methodology research only -- NOT clinical validation, FDA/CE clearance, IEC 62304/60601-1-10 compliance, or ASME V&amp;V 40 certification.</p><p>Companion hardware-in-the-loop (HIL) benchmark repository (release v7 / version 0.2.0) extending the archived v6 (0.1.0) bare-wire loopback study (10.5281/zenodo.25585554) with Stage 1 single-board PWM verification (44 raw files, 2,348 STEP records), Stage 2 dual-board RC + ADS1115 verification with software CHANGE-ISR capture (44 raw files, 2,770 STEP records), Stage 3 v1 dual-channel 80 MHz MCPWM capture (100.52 s raw JSON), and Stage 3b v2 chronological per-channel MCPWM capture with unclipped hardware-edge-anchored RC timing (104.68 s raw JSON, 504 steps plus 6 CRC-16 bad-frame probes).</p><p>All archived raw logs are immutable BENCH_EXECUTED outputs collected with zero Wi-Fi transport on homogeneous ESP32-S3-CAM N16R8 silicon (n = 1 DUT, n = 1 Guardian). Locked prospective protocols (STUDY_PLAN.md, STUDY_PLAN_v2.md, STUDY_PLAN_v2_addendum.md) remain unmodified.</p>",
+      "description": "<p><strong>Scope Disclaimer:</strong> Engineering methodology research only -- NOT clinical validation, FDA/CE clearance, IEC 62304/60601-1-10 compliance, or ASME V&amp;V 40 certification.</p><p>Companion software and immutable evidence package (release v7 / version 0.2.0) for the quantitative verification of fault-free (zero-failure) claims in medical hardware-in-the-loop (HIL) testing using ClaimGate, CodonTraceSwarm, and a SHA-256 machine-auditable evidence contract, motivated by a companion retrospective audit of reporting gaps in closed-loop validation literature. It supersedes the archived v6 (0.1.0) dataset baseline (10.5281/zenodo.25585554; Concept DOI 10.5281/zenodo.25585553).</p><p><strong>Aggregation-unit sensitivity and clean vs. faulted denominators (one-sided 95% Clopper-Pearson upper bounds, 0 observed failures):</strong> 25% of sweep steps are clean mode=0 controls. Stage 1 pooled dependent steps 0/1,600 = 0.1871% (507.9x tighter than the physical board-pair level) include 400 clean mode=0 steps; faulted-only Stage 1 steps are 0/1,200 = 0.2493% (381.0x). Stage 2 non_blind dependent steps 0/1,200 = 0.2493% (381.0x) include 300 clean mode=0 steps; faulted-only Stage 2 non_blind steps are 0/900 = 0.3323% (285.9x). The independent physical board-pair level (n = 1, 0/1) remains 95.0000% (1.0x). All runs use a single same-architecture board pair (ESP32-S3-CAM N16R8; common-mode silicon defects not excluded).</p><p><strong>Study scope and preregistration status:</strong> Stage 1 single-board PWM verification (44 raw files, 2,348 STEP records) and Stage 2 dual-board RC + ADS1115 verification with software CHANGE-ISR capture (44 raw files, 2,770 STEP records) execute under locked prospective protocols (STUDY_PLAN.md, STUDY_PLAN_v2.md, STUDY_PLAN_v2_addendum.md, unmodified). Stage 3 v1 dual-channel 80 MHz MCPWM capture (100.52 s raw JSON) and Stage 3b v2 chronological per-channel MCPWM capture with unclipped hardware-edge-anchored RC timing (104.68 s raw JSON, 504 steps plus 6 CRC-16 bad-frame probes) are <strong>exploratory, post-hoc</strong> (outside locally locked protocols STUDY_PLAN_v2.md and STUDY_PLAN_v2_addendum.md). All raw logs are immutable BENCH_EXECUTED outputs with zero Wi-Fi transport.</p>",
       "rights": [
         {
           "id": "mit"
@@ -111,6 +122,18 @@
         },
         {
           "subject": "non-clinical"
+        },
+        {
+          "subject": "evidence-auditing"
+        },
+        {
+          "subject": "zero-failure-claims"
+        },
+        {
+          "subject": "aggregation-unit"
+        },
+        {
+          "subject": "clopper-pearson"
         }
       ],
       "related_identifiers": [
@@ -119,6 +142,26 @@
           "scheme": "doi",
           "relation_type": {
             "id": "isnewversionof"
+          },
+          "resource_type": {
+            "id": "dataset"
+          }
+        },
+        {
+          "identifier": "10.5281/zenodo.25818985",
+          "scheme": "doi",
+          "relation_type": {
+            "id": "references"
+          },
+          "resource_type": {
+            "id": "software"
+          }
+        },
+        {
+          "identifier": "10.5281/zenodo.25490517",
+          "scheme": "doi",
+          "relation_type": {
+            "id": "references"
           },
           "resource_type": {
             "id": "software"
@@ -167,7 +210,7 @@
       ],
       "additional_descriptions": [
         {
-          "description": "Engineering methodology research only -- NOT clinical validation, FDA/CE clearance, IEC 62304/60601-1-10 compliance, or ASME V&V 40 certification. Version 0.2.0 (v7) Zenodo DOI is pending minting; 10.5281/zenodo.25585554 resolves strictly to the prior v6 (0.1.0) release. Licensing separation: claimgate-esp32-s3-hil and CodonTraceSwarm are MIT; codontrace-genesis (pinned commit 66fe4585e96467639553e1819cceb35d64dedbdf; earlier JOSS review archive DOI 10.5281/zenodo.25433064) is AGPL-3.0-or-later. Source HEAD prior to release metadata commit: 4095f9c6d616fbace1f9a30fbf8a0d3e98c6a5bd. Pinned CodonTraceSwarm commits: 0.14.0 (50f2d860f0e40da880b49d7bb7639e069d68b219) and 0.13.0 (b1cd7dde492ac2a53a9c9bb42c33007b394e5551). Locked protocol SHA-256 digests: STUDY_PLAN.md=66b769321127cf8753b3049a5d385a706dff79017a885651948045fe9202247a, STUDY_PLAN_v2.md=541457f170a683785a87f5b119a727c266fe9186a5862a7ed70b1487055a58e3, STUDY_PLAN_v2_addendum.md=d0cd1c27b7f6f6385eece1017dad405304e84ed9994b458bdfabe69efb3ed15f. Contact: Parvaz Jamei <parvaz.nic@gmail.com>.",
+          "description": "Engineering methodology research only -- NOT clinical validation, FDA/CE clearance, IEC 62304/60601-1-10 compliance, or ASME V&V 40 certification. Version 0.2.0 (v7) Zenodo DOI is pending minting. Concept DOI 10.5281/zenodo.25585553 represents all versions and resolves to v6 (0.1.0, dataset DOI 10.5281/zenodo.25585554) until v7 is published via Zenodo New version (intentional v6 Dataset -> v7 Software transition; isNewVersionOf is intentionally omitted from .zenodo.json to avoid New version validation errors). Stage 3 v1 and Stage 3b v2 are exploratory, post-hoc (outside locally locked protocols). Single same-architecture board pair (ESP32-S3-CAM N16R8; common-mode silicon defects not excluded). Licensing separation: claimgate-esp32-s3-hil and CodonTraceSwarm are MIT; codontrace-genesis (pinned execution commit 66fe4585e96467639553e1819cceb35d64dedbdf; Concept DOI 10.5281/zenodo.20336664; v0.3.0b37 DOI 10.5281/zenodo.25818985 (tag f72c9e9e7794328a9d7de752945efc405b9132c3); historical v0.3.0b36 DOI 10.5281/zenodo.25490517; earlier v0.3.0b35 software archive DOI 10.5281/zenodo.25433064) is AGPL-3.0-or-later. Source HEAD prior to release metadata commit: 4095f9c6d616fbace1f9a30fbf8a0d3e98c6a5bd. Pinned CodonTraceSwarm commits: 0.14.0 (50f2d860f0e40da880b49d7bb7639e069d68b219) and 0.13.0 (b1cd7dde492ac2a53a9c9bb42c33007b394e5551). Locked protocol SHA-256 digests: STUDY_PLAN.md=66b769321127cf8753b3049a5d385a706dff79017a885651948045fe9202247a, STUDY_PLAN_v2.md=541457f170a683785a87f5b119a727c266fe9186a5862a7ed70b1487055a58e3, STUDY_PLAN_v2_addendum.md=d0cd1c27b7f6f6385eece1017dad405304e84ed9994b458bdfabe69efb3ed15f. Contact: Parvaz Jamei <parvaz.nic@gmail.com>.",
           "type": {
             "id": "notes"
           }

@@ -8,9 +8,10 @@ This document records every persistent identifier (DOI), immutable mirror commit
 
 | Artifact | Version / Tag | Persistent Identifier / Commit | Status | Scope |
 |---|---|---|---|---|
-| `claimgate-esp32-s3-hil` (`v6`) | `0.1.0` (`2026-12-23`) | [`10.5281/zenodo.25585554`](https://doi.org/10.5281/zenodo.25585554) | Published (`v6` archive) | Bare-wire `GPIO21 -> GPIO1` campaign (`113,184` total steps incl. pilot; `43,200` primary equilibrium-consistent cohort; `data/raw/` archived on Zenodo) |
-| `claimgate-esp32-s3-hil` (`v7`) | `0.2.0` (prep) | Pending Zenodo new-version deposit | Not yet minted | Adds HIL v2 Stage 1 (`2,348` steps), Stage 2 dual-board (`2,770` steps), Stage 3/3b `MCPWM` (`504` steps + `6` bad-CRC checks), errata, CI, and updated docs |
-| `codontrace-genesis` | `v0.3.0b36+` | [`10.5281/zenodo.25433064`](https://doi.org/10.5281/zenodo.25433064) (earlier JOSS snapshot); pinned commit `66fe4585e96467639553e1819cceb35d64dedbdf` | Published software archive (`AGPL-3.0-or-later`) | ClaimGate auditor, `HashChainedJournal`, `line_frame`, `zero_failure`, RO-Crate exporter |
+| `claimgate-esp32-s3-hil` (Concept) | All versions | [`10.5281/zenodo.25585553`](https://doi.org/10.5281/zenodo.25585553) | Active Concept DOI | Resolves to latest published version (currently `v6` `Dataset` until `v7` `Software` publishes) |
+| `claimgate-esp32-s3-hil` (`v6`) | `0.1.0` (`2026-12-24`, `Dataset`) | [`10.5281/zenodo.25585554`](https://doi.org/10.5281/zenodo.25585554) | Published (`v6` `Dataset`) | Bare-wire `GPIO21 -> GPIO1` campaign (`113,184` total steps incl. pilot; `43,200` primary equilibrium-consistent cohort; `data/raw/` archived on Zenodo) |
+| `claimgate-esp32-s3-hil` (`v7`) | `0.2.0` (`Software`, prep) | Pending manual Zenodo **`New version`** deposit under `10.5281/zenodo.25585553` | Not yet minted | Adds HIL v2 Stage 1 (`2,348` steps), Stage 2 dual-board (`2,770` steps), Stage 3/3b `MCPWM` (**exploratory, post-hoc, outside locally locked protocols**; `504` steps + `6` bad-CRC checks in Stage 3b), errata, CI, and updated docs |
+| `codontrace-genesis` | `v0.3.0b37` (pinned execution commit `66fe4585`) | Concept: [`10.5281/zenodo.20336664`](https://doi.org/10.5281/zenodo.20336664); `v0.3.0b37`: [`10.5281/zenodo.25818985`](https://doi.org/10.5281/zenodo.25818985) (`f72c9e9e`, PR `#171`); `v0.3.0b36`: [`10.5281/zenodo.25490517`](https://doi.org/10.5281/zenodo.25490517); earlier `v0.3.0b35`: [`10.5281/zenodo.25433064`](https://doi.org/10.5281/zenodo.25433064); pinned execution commit `66fe4585e96467639553e1819cceb35d64dedbdf` | Published software archives (`AGPL-3.0-or-later`, PyPI `32` releases) | ClaimGate auditor, `HashChainedJournal`, `line_frame`, `zero_failure`, RO-Crate exporter |
 | `CodonTraceSwarm` | `0.14.0` / `0.13.0` | Git tag `0.14.0` (`50f2d860f0e40da880b49d7bb7639e069d68b219`); tag `0.13.0` (`b1cd7dde492ac2a53a9c9bb42c33007b394e5551`) | Annotated git tags (`MIT`) | Board 2 (`0.14.0`) and Board 1 / Stage 1 (`0.13.0`) embedded C++11 headers |
 | Author ORCID | -- | [`0009-0002-9980-270X`](https://orcid.org/0009-0002-9980-270X) | Active | Parvaz Jamei ([`Parvaz-Jamei`](https://github.com/Parvaz-Jamei), `parvaz.nic@gmail.com`) |
 
@@ -30,10 +31,10 @@ Reproduce the dry-run `v6` inventory check (when `data/raw/` is restored from Ze
 python -m hil_study.package_zenodo_v6
 ```
 
-For `v7 (0.2.0)`, `scripts/build_release_v7_manifest.py --include-root-docs` deterministically emits `release_v7/` (`ro-crate-metadata.json` with `schema.org/sha256` context mapping, `SHA256SUMS` including root docs and `docs/`, `ZENODO_V7_METADATA.json`, and `ZENODO_RELEASE_CHECKLIST.md`). `CITATION.cff` (`1.2.0`) keeps the prior `v6` DOI (`10.5281/zenodo.25585554`) under `references[]` until `v7` minting, and `.zenodo.json` uses SPDX `"license": "mit"`. `scripts/verify_release_manifest.py` validates `.zenodo.json`, `CITATION.cff`, RO-Crate `1.1` `@id` closure, locked protocol digests, firmware/commit pins, pure LF endings, and non-regulatory disclaimers:
+For `v7 (0.2.0)`, `scripts/build_release_v7_manifest.py` (defaulting to include root docs and `docs/`) deterministically emits **repository-root `ro-crate-metadata.json`** (RO-Crate `1.1` root descriptor placement, with `schema.org/sha256` context mapping) alongside `release_v7/` (`SHA256SUMS`, `ZENODO_V7_METADATA.json`, and `ZENODO_RELEASE_CHECKLIST.md`). Publish `v7` via Zenodo's **manual `New version` workflow** under Concept DOI `10.5281/zenodo.25585553` (changing resource type from `v6` **`Dataset`** to `v7` **`Software`**) -- **do NOT enable the native GitHub-Zenodo webhook**, which would mint a separate record and disconnect the Concept DOI lineage. `CITATION.cff` (`1.2.0`) keeps the prior `v6` DOI (`10.5281/zenodo.25585554`) under `references[]` until `v7` minting, and `.zenodo.json` uses SPDX `"license": "mit"`. `scripts/verify_release_manifest.py` validates `.zenodo.json`, `CITATION.cff`, repo-root RO-Crate `1.1` `@id` closure, locked protocol digests, firmware/commit pins, pure LF endings, and non-regulatory disclaimers:
 
 ```powershell
-python scripts/build_release_v7_manifest.py --include-root-docs
+python scripts/build_release_v7_manifest.py
 python scripts/verify_release_manifest.py
 ```
 
@@ -59,6 +60,7 @@ expected = {
     'STUDY_PLAN_v2.md': '541457f170a683785a87f5b119a727c266fe9186a5862a7ed70b1487055a58e3',
     'STUDY_PLAN_v2_addendum.md': 'd0cd1c27b7f6f6385eece1017dad405304e84ed9994b458bdfabe69efb3ed15f',
     'STUDY_PLAN_v2_errata.md': '29a538ec410d552ba872ef2406c4ad56f09002571997d7a8226fdaaa30e77882',
+    'analysis_v2/single_board_pwm_r3_summary.json': 'e9127598efc307b0cb494a88cc9c3cdff08e35a6f93e08e13eaa29432601d774',
     'analysis_v2/stage2_dual_board_summary.json': 'a78088fa7bb4693a05124ccf31f897a24a746cad9a0ee576222a31bb680f5cdb',
     'analysis_v3/stage3_mcpwm_summary.json': 'd5c31b236474924bfcb393032a81c2f4cb8738829e79165c78c3ab07253da395',
     'data/raw_v3/dual_board_mcpwm_ads1115/stage3_mcpwm_silicon.json': '3d840cab074f303058b4824776ea60053406eaa46dfaf8cd76f86fe4bdf6532b',
@@ -90,5 +92,5 @@ The machine-readable ClaimGate JSON bundle paired with SHA-256 digests acts as a
 
 - **Verifiable inputs, not prose assertions:** Every reported fault-detection count, zero-failure upper bound, and metrology statistic maps back to hashed raw JSON/JSONL records, pinned firmware binaries, and a locked prospective protocol digest.
 - **Explicit separation of evidence classes:** `BENCH_EXECUTED` hardware measurements cannot be silently merged with `SIM_PHYSICS_MODEL_NOT_BENCH` analytical models or `SYNTHETIC_SIM_SMOKE_ONLY` tests.
-- **Mandatory boundary disclosure:** Bundle outputs embed aggregation-unit limits (e.g., `n = 1` physical board pair gives `95.00%` Clopper-Pearson upper bound vs `0.2493%` at dependent step level), blind-zone outcomes, exploratory vs. confirmatory tags (per Erratum 1), and blocked regulatory predicates.
+- **Mandatory boundary disclosure:** Bundle outputs embed aggregation-unit limits (`n = 1` physical board pair gives `95.0000%` Clopper-Pearson upper bound vs Stage 2 `non_blind` all-step dependent `0/1,200 = 0.2493%` [`381.0x`; `900` faulted + `300` clean `mode=0`, faulted-only `0/900 = 0.3323%` / `285.9x`] and Stage 1 pooled all-step dependent `0/1,600 = 0.1871%` [`507.9x`; `1,200` faulted + `400` clean `mode=0`, faulted-only `0/1,200 = 0.2493%` / `381.0x`]), blind-zone outcomes, exploratory vs. confirmatory tags (per Erratum 1, and for Stage 3/3b `MCPWM`), and blocked regulatory predicates.
 - **No language-model benchmark claimed:** `claimgate-esp32-s3-hil` validates deterministic embedded/statistical provenance and does **not** evaluate or claim benchmark performance on language models or autonomous reasoning systems.

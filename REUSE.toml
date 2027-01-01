@@ -1,0 +1,57 @@
+version = 1
+SPDX-PackageName = "claimgate-esp32-s3-hil"
+SPDX-PackageSupplier = "Parvaz Jamei <parvaz.nic@gmail.com>"
+SPDX-PackageDownloadLocation = "https://github.com/Parvaz-Jamei/claimgate-esp32-s3-hil"
+
+# Note: Runtime/analysis dependency codontrace-genesis is NOT vendored in this
+# repository; it is pinned externally under AGPL-3.0-or-later. CodonTraceSwarm
+# is MIT. Future bench schematics and photos (added at freeze) should carry
+# explicit CERN-OHL-P-2.0 (hardware schematics) and CC-BY-4.0 (photos) annotations.
+
+[[annotations]]
+path = [
+  "src/**",
+  "tests/**",
+  "scripts/**",
+  "firmware/**",
+  "docs/**",
+  "analysis/**",
+  "analysis_v2/**",
+  "analysis_v3/**",
+  "data/raw_v2/**",
+  "data/raw_v3/**",
+  "figures_*/**",
+  "LICENSE",
+  "README.md",
+  "VERSIONS.md",
+  "REPRODUCING.md",
+  "CHANGELOG.md",
+  "CONTRIBUTING.md",
+  "STUDY_PLAN.md",
+  "STUDY_PLAN_v2.md",
+  "STUDY_PLAN_v2_addendum.md",
+  "STUDY_PLAN_v2_errata.md",
+  "pyproject.toml",
+  "constraints.txt",
+  ".github/**",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Parvaz Jamei"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = [
+  ".gitattributes",
+  ".gitignore",
+  ".zenodo.json",
+  "CITATION.cff",
+  "REUSE.toml",
+  "LICENSES/**",
+  "ro-crate-metadata.json",
+  "release_v7/**",
+  "data/raw/.gitkeep",
+  "data/sim_smoke/**",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Parvaz Jamei"
+SPDX-License-Identifier = "CC0-1.0"
